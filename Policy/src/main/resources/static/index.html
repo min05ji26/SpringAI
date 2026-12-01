@@ -323,6 +323,82 @@
         @keyframes spin {
             to { transform: rotate(360deg); }
         }
+
+        /* 얼굴 로그인 영역 */
+        .login {
+            border-bottom: 1px solid #ddd;
+            padding: 14px 20px;
+            font-size: 13px;
+            background-color: #fafafa;
+        }
+
+        .login-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .login-status {
+            color: #555;
+            line-height: 1.4;
+        }
+
+        .login-status b {
+            color: #333;
+        }
+
+        .login button {
+            border: 1px solid #ccc;
+            background: white;
+            border-radius: 8px;
+            padding: 6px 10px;
+            font-size: 12px;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+        .login button:hover {
+            border-color: #333;
+        }
+
+        .login button:disabled {
+            color: #aaa;
+            cursor: not-allowed;
+        }
+
+        .login-form {
+            display: none;
+            flex-direction: column;
+            gap: 8px;
+            margin-top: 12px;
+        }
+
+        .login-form.show {
+            display: flex;
+        }
+
+        .login-form input[type="text"] {
+            border: 1px solid #ccc;
+            border-radius: 8px;
+            padding: 8px 10px;
+            font-size: 13px;
+            outline: none;
+        }
+
+        .login-form input[type="text"]:focus {
+            border-color: #333;
+        }
+
+        .login-buttons {
+            display: flex;
+            gap: 8px;
+        }
+
+        .login-msg {
+            color: #888;
+            min-height: 16px;
+        }
     </style>
 </head>
 
@@ -333,6 +409,21 @@
     <div class="header">
         <h1>🏛️ 맞춤 정책 추천</h1>
         <p>정책 DB에서 조건에 맞는 정책을 벡터 검색으로 찾고, AI가 그 중에서 골라드려요</p>
+    </div>
+
+    <!-- [11주차] 아이디로 대화 기억 (AiController2 방식 : 화면에서 userId를 보냄) -->
+    <div class="login">
+        <div class="login-top">
+            <span id="loginStatus" class="login-status">아이디를 넣으면 예전 추천과 관심사를 기억해요</span>
+            <button id="loginToggle" type="button">아이디 로그인</button>
+        </div>
+        <div id="loginForm" class="login-form">
+            <input type="text" id="userIdInput" placeholder="아이디 (예: minji)">
+            <div class="login-buttons">
+                <button id="loginBtn" type="button">로그인</button>
+            </div>
+            <span class="login-msg">같은 아이디로 다시 들어오면 예전 대화를 이어서 기억해요.</span>
+        </div>
     </div>
 
     <div class="form">
@@ -412,8 +503,50 @@
         "건강": "🏥",
         "생활": "🤝",
         "교통": "🚌",
-        "의료": "🏥"
+        "의료": "🏥",
+        "차단": "🚫"
     };
+
+    // ---------- [11주차] 아이디로 대화 기억 ----------
+    // 로그인한 아이디를 추천 요청(/policy/reco)에 userId로 같이 보냄 → 서버에서 대화 기억 ID로 사용
+    const loginStatus = document.getElementById("loginStatus");
+    const loginToggle = document.getElementById("loginToggle");
+    const loginForm = document.getElementById("loginForm");
+    const userIdInput = document.getElementById("userIdInput");
+    let loginUser = "";
+
+    // 로그인 상태에 따라 윗줄 표시 바꾸기
+    function showLoginState(id) {
+        loginUser = id;
+        if (id) {
+            loginStatus.innerHTML = `🙂 <b>${escapeHtml(id)}</b>님 · 예전 대화를 기억하고 추천해요`;
+            loginToggle.textContent = "로그아웃";
+            loginForm.classList.remove("show");
+        } else {
+            loginStatus.textContent = "아이디를 넣으면 예전 추천과 관심사를 기억해요";
+            loginToggle.textContent = "아이디 로그인";
+        }
+    }
+
+    loginToggle.addEventListener("click", () => {
+        if (loginUser) {
+            showLoginState("");
+        } else {
+            loginForm.classList.toggle("show");
+            userIdInput.focus();
+        }
+    });
+
+    function login() {
+        const id = userIdInput.value.trim();
+        if (id === "") return;
+        showLoginState(id);
+    }
+
+    document.getElementById("loginBtn").addEventListener("click", login);
+    userIdInput.addEventListener("keydown", e => {
+        if (e.key === "Enter") login();
+    });
 
     sendBtn.addEventListener("click", recommend);
 
@@ -461,7 +594,8 @@
 
         // 필터에 쓰려고 나이·성별·소득을 따로따로 보낸다
         const info = `${age}살, ${gender}, 월 ${income}만원, 원하는 것 : ${want}`;
-        const params = { age: age, gender: gender, income: income, want: want };
+        // userId : 로그인한 아이디 (없으면 빈 값 → 서버가 세션 ID로 기억)
+        const params = { age: age, gender: gender, income: income, want: want, userId: loginUser };
 
         sendBtn.disabled = true;
         resultBox.classList.add("show");
@@ -535,7 +669,7 @@
                             <span>${icons[hit.type] || "📌"} ${escapeHtml(hit.name)}${hit.name === name ? " ✓" : ""}</span>
                             <span class="hit-score">유사도 ${hit.score.toFixed(3)}</span>
                         </div>
-                        <div class="hit-text">${escapeHtml(hit.text)}</div>
+                        <div class="hit-text">${escapeHtml(hit.text.replace(/^text: /, ""))}</div>
                         <div class="bar"><div style="width:${Math.round(hit.score * 100)}%"></div></div>
                     </div>
                 `).join("")}
