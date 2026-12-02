@@ -40,7 +40,6 @@ public class AiService {
     //대화 기억. 추천할 때 Advisor가 쓰고, '지난 추천 기록'을 보여줄 때도 꺼내 씀 (KioskService 처럼 필드로 둠)
     private ChatMemory chatMemory;
 
-    //벡터를 주입. 어노테이션 필수!!
     @Autowired
     private VectorStore vectorStore;
 
@@ -50,26 +49,23 @@ public class AiService {
             EmbeddingModel embeddingModel,
             ChatClient.Builder chatClientbuilder){
 
-        //[11주차] AiService2 방식 — JDBC 대화 기억 (최근 대화 30개)
         chatMemory = MessageWindowChatMemory.builder()
                 .chatMemoryRepository(jdbcChatMemoryRepository)
                 .maxMessages(30)
                 .build();
 
-        //[12주차] AiService3 방식 — 대화 기억용 벡터 저장소 (테이블은 schema.sql 에서 생성)
         VectorStore chatMemoryVectorStore = PgVectorStore.builder(jdbcTemplate, embeddingModel)
                 .initializeSchema(false)
                 .schemaName("public")
-                .vectorTableName("chat_memory_vector_store")
+                //벡터 테이블 이름
+                .vectorTableName("policy_memory")
                 .dimensions(1024)
                 .build();
 
         this.chatClient = chatClientbuilder
                 .defaultAdvisors(
-                        //[10주차] AdvisorService 방식 — 금지어가 있으면 LLM을 부르지 않고 바로 거절
-                        //화면이 JSON을 받아서 카드로 그리기 때문에 거절 메시지도 JSON 모양으로 씀
                         new SafeGuardAdvisor(
-                                List.of("주민등록번호","계좌번호","카드번호","비밀번호","마약","폭탄"),
+                                List.of("주민등록번호","계좌번호","카드번호","비밀번호","마약","폭탄","메롱"),
                                 """
                                 { "policy_name":"요청 거절", "type":"차단", "reason":"해당 질문은 민감한 콘텐츠 요청이므로 응답할 수 없습니다." }
                                 """,
@@ -80,8 +76,7 @@ public class AiService {
                 .build();
     }
 
-    //[3주차] PromptTemplate — system(고정 지시)과 user(가변 정보)를 나눠서 템플릿으로 작성
-    //system : 역할과 규칙. 매번 같으므로 고정. 퓨샷 예시는 {examples} 자리에 넣음
+
     PromptTemplate systemTemplate = SystemPromptTemplate.builder()
             .template("""
                     당신은 대한민국 정책 추천 도우미입니다.
@@ -94,7 +89,6 @@ public class AiService {
                     """)
             .build();
 
-    //user : 검색된 정책 목록과 사용자 정보. 요청마다 바뀌는 값은 {변수}로
     PromptTemplate userTemplate = PromptTemplate.builder()
             .template("""
                     [정책 목록]
@@ -103,9 +97,7 @@ public class AiService {
                     """)
             .build();
 
-    //[4주차] 퓨샷 예시.
-    //템플릿 안에 JSON의 { }를 그대로 쓰면 {변수}로 착각해서 에러가 나므로,
-    //4주차 {format}처럼 변수 값으로 넘겨줌 (값 안의 { }는 해석하지 않음)
+
     private static final String FEW_SHOT = """
             예시 1 : 21살, 여자, 월 100만원, 원하는 것 : 자격증 공부
             JSON 응답 :
@@ -122,8 +114,7 @@ public class AiService {
             }
             """;
 
-    //① 정책 자료를 벡터 DB에 넣기 (처음에 한 번만 호출)
-    //[12주차] RagService.etl() 방식 — 정책 113개를 코드에 직접 쓰지 않고 resources/policies.json 파일에서 읽어 옴
+
     public void addDocument(){
         //Extract : JSON 파일의 "text"는 본문(유사도 검색 대상), 나머지는 메타데이터(필터 조건)로 꺼냄
         Resource resource = new ClassPathResource("policies.json");
@@ -138,16 +129,15 @@ public class AiService {
                 "text");
         List<Document> documents = reader.read();
 
-        //transform : 800토큰보다 긴 설명은 잘게 자름 (정책 설명은 짧아서 대부분 그대로, 메타데이터는 유지됨)
+        //정책 설명 짧도록 유지
         List<Document> tDocuments = TokenTextSplitter.builder()
                 .withChunkSize(800)
                 .build().apply(documents);
 
-        //load
         vectorStore.add(tDocuments);
     }
 
-    //② 사용자 조건으로 정책 찾기. 조건(나이·소득·성별·장애)은 필터로, 관련도는 유사도로
+    //사용자 조건으로 정책 찾기
     public List<Document> searchPolicy(int age, String gender, int income, String want, boolean disabled){
         String filter = "minAge <= %d && maxAge >= %d && maxIncome >= %d && gender in ['전체', '%s']"
                 .formatted(age, age, income, gender);
@@ -166,8 +156,7 @@ public class AiService {
         );
     }
 
-    //③ 찾은 정책 목록을 프롬프트에 넣어서 LLM이 그 안에서만 고르게 하기
-    //id : 대화 기억을 나눌 이름표. 로그인했으면 회원 아이디, 아니면 세션 ID (컨트롤러에서 정해서 넘김)
+    //찾은 정책 목록을 프롬프트에 넣어서 LLM이 그 안에서만 고르게 하기
     public String policyCheck(int age, String gender, int income, String want, boolean disabled, String id) {
         List<Document> documentlist = searchPolicy(age, gender, income, want, disabled);
 
@@ -200,10 +189,7 @@ public class AiService {
                 .content();
     }
 
-    //④ 지난 추천 기록 — [11주차] chatMemory.get(id) 로 이 사람의 대화 기억을 꺼냄
-    //기억에는 (내가 보낸 질문, AI 답변)이 번갈아 저장되어 있음
-    //  질문(USER)  에서 "원하는 것 : ○○" 을,
-    //  답변(ASSISTANT) 에서 "policy_name":"○○" 을 꺼내서 한 줄로 묶음
+    //대화 기억으로 지난 추천 기록
     public List<History> history(String id){
         List<Message> messages = chatMemory.get(id);
         List<History> result = new ArrayList<>();
@@ -214,13 +200,12 @@ public class AiService {
         for(Message message : messages){
             String text = message.getText();
             if(message.getMessageType() == MessageType.USER){
-                //"사용자정보 : 24살, 여자, ..., 원하는 것 : 자취방 월세"
+
                 Matcher i = Pattern.compile("사용자정보 : (.*)").matcher(text);
                 info = i.find() ? i.group(1).trim() : null;
                 Matcher w = Pattern.compile("원하는 것 : (.*)").matcher(text);
                 want = w.find() ? w.group(1).trim() : null;
 
-                //"[정책 목록]" 아래 줄들 : "- text: 정책명: 설명 (분류 : 주거)"
                 candidates = new ArrayList<>();
                 Matcher c = Pattern.compile("(?m)^- (?:text: )?([^:\\n]+): (.*) \\(분류 : ([^)]+)\\)$").matcher(text);
                 while(c.find()){

@@ -8,14 +8,11 @@ import org.springframework.stereotype.Service;
 
 import java.util.Map;
 
-//회원가입 / 로그인 — 10주차 FaceAuthService 처럼 JdbcTemplate으로 SQL을 직접 씀
-//얼굴 벡터 대신 아이디 + 비밀번호로 사람을 구분
 @Service
 public class MemberService {
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
-    //비밀번호 암호화 도구. encode() 로 암호화, matches() 로 맞는지 비교
     private BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
 
     public String signUp(String id, String password, int age, String gender, int income, boolean disabled){
@@ -38,7 +35,7 @@ public class MemberService {
         return id + "님, 회원가입 완료되었습니다.";
     }
 
-    //로그인 성공 : 회원 정보, 실패 : null
+    //로그인 성공
     public Member login(String id, String password){
         var list = jdbcTemplate.queryForList("SELECT * FROM member WHERE id = ?", id);
         if(list.isEmpty() || !encoder.matches(password, (String) list.get(0).get("password"))){
