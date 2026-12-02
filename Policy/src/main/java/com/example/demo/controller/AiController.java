@@ -27,8 +27,8 @@ public class AiController {
 
     //벡터 검색 결과만 보기 (LLM 없이). Hit 객체로 담아서 돌려줌
     @PostMapping("/search")
-    public List<Hit> searchPolicy(int age, String gender, int income, String want){
-        List<Document> documentlist = aiService.searchPolicy(age, gender, income, want);
+    public List<Hit> searchPolicy(int age, String gender, int income, String want, boolean disabled){
+        List<Document> documentlist = aiService.searchPolicy(age, gender, income, want, disabled);
         List<Hit> result = new ArrayList<>();
         for(Document document : documentlist){
             result.add(new Hit((String) document.getMetadata().get("name"), (String) document.getMetadata().get("type"),
@@ -38,14 +38,16 @@ public class AiController {
     }
 
     //벡터 검색 + LLM 추천
-    //[11주차] AiController2 방식 — 화면에서 보낸 userId를 대화 기억 ID로 넘김
-    //아이디를 안 넣었으면 AiController 방식처럼 세션 ID를 씀 (브라우저를 닫으면 기억 끝)
+    //[11주차] 대화 기억 ID 정하기
+    //  - 로그인했으면 회원 아이디 (AiController2 방식 : 사람마다 기억, 다음에 로그인해도 이어짐)
+    //  - 로그인 안 했으면 세션 ID (AiController 방식 : 브라우저를 닫으면 기억 끝)
+    //아이디는 화면에서 받지 않고 로그인할 때 세션에 저장한 값만 씀 → 남의 아이디로 기억을 볼 수 없음
     @PostMapping("/reco")
-    public String policyCheck(int age, String gender, int income, String want, String userId, HttpSession session){
-        String id = userId;
-        if(id == null || id.isBlank()){
-            id = session.getId();
+    public String policyCheck(int age, String gender, int income, String want, boolean disabled, HttpSession session){
+        String id = session.getId();
+        if(session.getAttribute("loginUser") != null){
+            id = (String) session.getAttribute("loginUser");
         }
-        return aiService.policyCheck(age, gender, income, want, id);
+        return aiService.policyCheck(age, gender, income, want, disabled, id);
     }
 }

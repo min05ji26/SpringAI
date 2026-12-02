@@ -324,7 +324,7 @@
             to { transform: rotate(360deg); }
         }
 
-        /* 얼굴 로그인 영역 */
+        /* 회원가입 / 로그인 영역 */
         .login {
             border-bottom: 1px solid #ddd;
             padding: 14px 20px;
@@ -378,16 +378,29 @@
             display: flex;
         }
 
-        .login-form input[type="text"] {
+        .login-form input,
+        .login-form select {
             border: 1px solid #ccc;
             border-radius: 8px;
             padding: 8px 10px;
             font-size: 13px;
             outline: none;
+            background: white;
+            min-width: 0;
         }
 
-        .login-form input[type="text"]:focus {
+        .login-form input:focus,
+        .login-form select:focus {
             border-color: #333;
+        }
+
+        .signup-row {
+            display: flex;
+            gap: 8px;
+        }
+
+        .signup-row > * {
+            flex: 1;
         }
 
         .login-buttons {
@@ -411,18 +424,49 @@
         <p>정책 DB에서 조건에 맞는 정책을 벡터 검색으로 찾고, AI가 그 중에서 골라드려요</p>
     </div>
 
-    <!-- [11주차] 아이디로 대화 기억 (AiController2 방식 : 화면에서 userId를 보냄) -->
+    <!-- 회원가입 / 로그인 : 로그인하면 회원 아이디로 대화 기억, 안 하면 세션 ID로 기억 (그냥 써도 됨) -->
     <div class="login">
         <div class="login-top">
-            <span id="loginStatus" class="login-status">아이디를 넣으면 예전 추천과 관심사를 기억해요</span>
-            <button id="loginToggle" type="button">아이디 로그인</button>
+            <span id="loginStatus" class="login-status">로그인 없이도 쓸 수 있어요. 로그인하면 예전 추천을 계속 기억해요</span>
+            <div class="login-buttons">
+                <button id="loginToggle" type="button">로그인</button>
+                <button id="signUpToggle" type="button">회원가입</button>
+                <button id="logoutBtn" type="button" style="display:none">로그아웃</button>
+            </div>
         </div>
+
+        <!-- 로그인 칸 -->
         <div id="loginForm" class="login-form">
-            <input type="text" id="userIdInput" placeholder="아이디 (예: minji)">
+            <input type="text" id="loginId" placeholder="아이디">
+            <input type="password" id="loginPw" placeholder="비밀번호">
             <div class="login-buttons">
                 <button id="loginBtn" type="button">로그인</button>
             </div>
-            <span class="login-msg">같은 아이디로 다시 들어오면 예전 대화를 이어서 기억해요.</span>
+            <span id="loginMsg" class="login-msg">로그인하면 내 정보가 아래 칸에 자동으로 채워져요.</span>
+        </div>
+
+        <!-- 회원가입 칸 -->
+        <div id="signUpForm" class="login-form">
+            <input type="text" id="signUpId" placeholder="아이디">
+            <input type="password" id="signUpPw" placeholder="비밀번호 (4자 이상)">
+            <div class="signup-row">
+                <input type="number" id="signUpAge" min="0" max="120" placeholder="나이">
+                <select id="signUpGender">
+                    <option value="여자">여자</option>
+                    <option value="남자">남자</option>
+                </select>
+            </div>
+            <div class="signup-row">
+                <input type="number" id="signUpIncome" min="0" placeholder="월 소득 (만원)">
+                <select id="signUpDisabled">
+                    <option value="false">장애 없음</option>
+                    <option value="true">장애 있음 (등록 장애인)</option>
+                </select>
+            </div>
+            <div class="login-buttons">
+                <button id="signUpBtn" type="button">가입하기</button>
+            </div>
+            <span id="signUpMsg" class="login-msg">비밀번호는 암호화해서 저장해요.</span>
         </div>
     </div>
 
@@ -452,6 +496,16 @@
                 <span>만원</span>
             </div>
         </div>
+        <div class="field">
+            <label>장애 여부</label>
+            <div class="gender">
+                <input type="radio" name="disabled" id="disabledNo" value="false" checked>
+                <label for="disabledNo">없음</label>
+                <input type="radio" name="disabled" id="disabledYes" value="true">
+                <label for="disabledYes">있음 (등록 장애인)</label>
+            </div>
+        </div>
+
 
         <div class="field">
             <label for="want">원하는 도움</label>
@@ -507,45 +561,119 @@
         "차단": "🚫"
     };
 
-    // ---------- [11주차] 아이디로 대화 기억 ----------
-    // 로그인한 아이디를 추천 요청(/policy/reco)에 userId로 같이 보냄 → 서버에서 대화 기억 ID로 사용
+    // ---------- 회원가입 / 로그인 ----------
+    // 로그인 여부는 서버 세션에 저장됨. 추천 요청 때 서버가 세션을 보고 회원 아이디(없으면 세션 ID)로 대화 기억
     const loginStatus = document.getElementById("loginStatus");
     const loginToggle = document.getElementById("loginToggle");
+    const signUpToggle = document.getElementById("signUpToggle");
+    const logoutBtn = document.getElementById("logoutBtn");
     const loginForm = document.getElementById("loginForm");
-    const userIdInput = document.getElementById("userIdInput");
-    let loginUser = "";
+    const signUpForm = document.getElementById("signUpForm");
+    const loginMsg = document.getElementById("loginMsg");
+    const signUpMsg = document.getElementById("signUpMsg");
 
-    // 로그인 상태에 따라 윗줄 표시 바꾸기
-    function showLoginState(id) {
-        loginUser = id;
-        if (id) {
-            loginStatus.innerHTML = `🙂 <b>${escapeHtml(id)}</b>님 · 예전 대화를 기억하고 추천해요`;
-            loginToggle.textContent = "로그아웃";
+    // 로그인 상태에 따라 윗줄과 버튼 바꾸기
+    function showLoginState(member) {
+        if (member) {
+            loginStatus.innerHTML = `🙂 <b>${escapeHtml(member.id)}</b>님 · 예전 대화를 기억하고 추천해요`;
+            loginToggle.style.display = "none";
+            signUpToggle.style.display = "none";
+            logoutBtn.style.display = "";
             loginForm.classList.remove("show");
+            signUpForm.classList.remove("show");
+            fillForm(member);
         } else {
-            loginStatus.textContent = "아이디를 넣으면 예전 추천과 관심사를 기억해요";
-            loginToggle.textContent = "아이디 로그인";
+            loginStatus.textContent = "로그인 없이도 쓸 수 있어요. 로그인하면 예전 추천을 계속 기억해요";
+            loginToggle.style.display = "";
+            signUpToggle.style.display = "";
+            logoutBtn.style.display = "none";
         }
     }
 
+    // 회원 정보로 아래 입력칸 채우기
+    function fillForm(member) {
+        ageInput.value = member.age;
+        incomeInput.value = member.income;
+        document.querySelector(`input[name='gender'][value='${member.gender}']`).checked = true;
+        document.querySelector(`input[name='disabled'][value='${member.disabled}']`).checked = true;
+    }
+
+    // 응답이 비어 있으면(로그인 안 됨) null
+    async function readMember(response) {
+        const text = await response.text();
+        return text ? JSON.parse(text) : null;
+    }
+
+    // 새로고침해도 서버 세션에 로그인이 남아 있으면 표시
+    fetch("/policy/me").then(readMember).then(showLoginState).catch(() => {});
+
     loginToggle.addEventListener("click", () => {
-        if (loginUser) {
-            showLoginState("");
-        } else {
-            loginForm.classList.toggle("show");
-            userIdInput.focus();
-        }
+        signUpForm.classList.remove("show");
+        loginForm.classList.toggle("show");
     });
 
-    function login() {
-        const id = userIdInput.value.trim();
-        if (id === "") return;
-        showLoginState(id);
+    signUpToggle.addEventListener("click", () => {
+        loginForm.classList.remove("show");
+        signUpForm.classList.toggle("show");
+    });
+
+    logoutBtn.addEventListener("click", async () => {
+        await fetch("/policy/logout", { method: "POST" });
+        showLoginState(null);
+    });
+
+    async function login() {
+        const id = document.getElementById("loginId").value.trim();
+        const password = document.getElementById("loginPw").value;
+        if (id === "" || password === "") {
+            loginMsg.textContent = "아이디와 비밀번호를 입력해주세요.";
+            return;
+        }
+        try {
+            const member = await post("/policy/login", { id: id, password: password }).then(readMember);
+            if (member) {
+                document.getElementById("loginPw").value = "";
+                showLoginState(member);
+            } else {
+                loginMsg.textContent = "아이디 또는 비밀번호가 맞지 않아요.";
+            }
+        } catch (err) {
+            loginMsg.textContent = "로그인 실패 (" + err.message + ")";
+        }
     }
 
     document.getElementById("loginBtn").addEventListener("click", login);
-    userIdInput.addEventListener("keydown", e => {
+    document.getElementById("loginPw").addEventListener("keydown", e => {
         if (e.key === "Enter") login();
+    });
+
+    document.getElementById("signUpBtn").addEventListener("click", async () => {
+        const params = {
+            id: document.getElementById("signUpId").value.trim(),
+            password: document.getElementById("signUpPw").value,
+            age: document.getElementById("signUpAge").value.trim(),
+            gender: document.getElementById("signUpGender").value,
+            income: document.getElementById("signUpIncome").value.trim(),
+            disabled: document.getElementById("signUpDisabled").value
+        };
+        if (params.id === "" || params.password === "" || params.age === "" || params.income === "") {
+            signUpMsg.textContent = "모든 칸을 입력해주세요.";
+            return;
+        }
+        try {
+            const text = await post("/policy/sign-up", params).then(r => r.text());
+            signUpMsg.textContent = text;
+            // 가입에 성공하면 로그인 칸으로 바꿔서 아이디를 채워 줌
+            if (text.includes("완료")) {
+                document.getElementById("signUpPw").value = "";
+                document.getElementById("loginId").value = params.id;
+                signUpForm.classList.remove("show");
+                loginForm.classList.add("show");
+                loginMsg.textContent = "가입 완료! 비밀번호를 넣고 로그인해주세요.";
+            }
+        } catch (err) {
+            signUpMsg.textContent = "가입 실패 (" + err.message + ")";
+        }
     });
 
     sendBtn.addEventListener("click", recommend);
@@ -592,10 +720,11 @@
         }
         errorBox.textContent = "";
 
-        // 필터에 쓰려고 나이·성별·소득을 따로따로 보낸다
-        const info = `${age}살, ${gender}, 월 ${income}만원, 원하는 것 : ${want}`;
-        // userId : 로그인한 아이디 (없으면 빈 값 → 서버가 세션 ID로 기억)
-        const params = { age: age, gender: gender, income: income, want: want, userId: loginUser };
+        // 필터에 쓰려고 나이·성별·소득·장애 여부를 따로따로 보낸다
+        // 로그인 아이디는 보내지 않음 (서버가 세션에서 꺼냄)
+        const disabled = document.querySelector("input[name='disabled']:checked").value;
+        const info = `${age}살, ${gender}, 월 ${income}만원${disabled === "true" ? ", 장애 있음" : ""}, 원하는 것 : ${want}`;
+        const params = { age: age, gender: gender, income: income, want: want, disabled: disabled };
 
         sendBtn.disabled = true;
         resultBox.classList.add("show");

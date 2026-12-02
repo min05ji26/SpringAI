@@ -90,7 +90,7 @@ public class AiService {
             .template("""
                     [정책 목록]
                     {policyList}
-                    사용자정보 : {age}살, {gender}, 월 {income}만원, 원하는 것 : {want}
+                    사용자정보 : {age}살, {gender}, 월 {income}만원, 장애 : {disabled}, 원하는 것 : {want}
                     """)
             .build();
 
@@ -138,23 +138,29 @@ public class AiService {
         vectorStore.add(tDocuments);
     }
 
-    //② 사용자 조건으로 정책 찾기. 조건(나이·소득·성별)은 필터로, 관련도는 유사도로
-    public List<Document> searchPolicy(int age, String gender, int income, String want){
+    //② 사용자 조건으로 정책 찾기. 조건(나이·소득·성별·장애)은 필터로, 관련도는 유사도로
+    public List<Document> searchPolicy(int age, String gender, int income, String want, boolean disabled){
+        String filter = "minAge <= %d && maxAge >= %d && maxIncome >= %d && gender in ['전체', '%s']"
+                .formatted(age, age, income, gender);
+        //장애인이 아니면 장애인 전용 정책(분류 '장애')은 후보에서 뺌
+        if(!disabled){
+            filter += " && type != '장애'";
+        }
+
         return vectorStore.similaritySearch(
                 SearchRequest.builder()
                         .query(want)    //무엇을 찾을 지. 필수
                         .topK(3)        //몇 개까지 찾을지
                         .similarityThreshold(0.3)   //얼마나 비슷할지 (0이면 다 받음)
-                        .filterExpression("minAge <= %d && maxAge >= %d && maxIncome >= %d && gender in ['전체', '%s']"
-                                .formatted(age, age, income, gender))
+                        .filterExpression(filter)
                         .build()
         );
     }
 
     //③ 찾은 정책 목록을 프롬프트에 넣어서 LLM이 그 안에서만 고르게 하기
-    //id : 대화 기억을 나눌 이름표. 얼굴 로그인했으면 이름, 아니면 세션 ID (컨트롤러에서 정해서 넘김)
-    public String policyCheck(int age, String gender, int income, String want, String id) {
-        List<Document> documentlist = searchPolicy(age, gender, income, want);
+    //id : 대화 기억을 나눌 이름표. 로그인했으면 회원 아이디, 아니면 세션 ID (컨트롤러에서 정해서 넘김)
+    public String policyCheck(int age, String gender, int income, String want, boolean disabled, String id) {
+        List<Document> documentlist = searchPolicy(age, gender, income, want, disabled);
 
         //조건에 맞는 정책이 하나도 없으면 LLM을 부르지 않음
         if(documentlist.isEmpty()){
@@ -177,6 +183,7 @@ public class AiService {
                         "age", age,
                         "gender", gender,
                         "income", income,
+                        "disabled", disabled ? "있음" : "없음",
                         "want", want)))
                 //[11주차] 대화 ID를 넘겨서 사람마다 기억을 따로 저장
                 .advisors(a -> a.param(ChatMemory.CONVERSATION_ID, id))

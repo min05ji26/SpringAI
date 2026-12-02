@@ -15,3 +15,16 @@ CREATE TABLE IF NOT EXISTS chat_memory_vector_store (
 
 CREATE INDEX IF NOT EXISTS chat_memory_vector_store_index
     ON chat_memory_vector_store USING HNSW (embedding vector_cosine_ops);
+
+-- 회원 테이블 (회원가입 / 로그인)
+-- password 는 BCrypt로 암호화한 값을 저장 (DB를 봐도 원래 비밀번호를 알 수 없음)
+-- 나이·성별·소득·장애 여부는 로그인하면 추천 입력칸에 자동으로 채워 줌
+CREATE TABLE IF NOT EXISTS member (
+    id         TEXT PRIMARY KEY,
+    password   TEXT NOT NULL,
+    age        INT,
+    gender     TEXT,
+    income     INT,
+    disabled   BOOLEAN DEFAULT FALSE,
+    created_at TIMESTAMP DEFAULT now()
+);
