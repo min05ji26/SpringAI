@@ -412,6 +412,54 @@
             color: #888;
             min-height: 16px;
         }
+        /* 지난 추천 기록 (대화 기억에서 꺼낸 것) */
+        .history {
+            display: none;
+            border-bottom: 1px solid #ddd;
+            padding: 14px 20px;
+            font-size: 13px;
+        }
+
+        .history.show {
+            display: block;
+        }
+
+        .history-title {
+            font-weight: bold;
+            margin-bottom: 4px;
+        }
+
+        .history-sub {
+            color: #888;
+            font-size: 12px;
+            margin-bottom: 8px;
+        }
+
+        .history-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 0;
+            border-top: 1px solid #eee;
+            line-height: 1.4;
+        }
+
+        .history-want {
+            color: #555;
+            flex: 1;
+            min-width: 0;
+        }
+
+        .history-arrow {
+            color: #aaa;
+        }
+
+        .history-policy {
+            font-weight: bold;
+            text-align: right;
+            flex: 1;
+            min-width: 0;
+        }
     </style>
 </head>
 
@@ -468,6 +516,13 @@
             </div>
             <span id="signUpMsg" class="login-msg">비밀번호는 암호화해서 저장해요.</span>
         </div>
+    </div>
+
+    <!-- [11주차] 지난 추천 기록 : 대화 기억(chatMemory)에 저장된 질문과 추천을 꺼내 보여줌 -->
+    <div id="history" class="history">
+        <div class="history-title">🕘 지난 추천 기록</div>
+        <div id="historySub" class="history-sub"></div>
+        <div id="historyList"></div>
     </div>
 
     <div class="form">
@@ -558,6 +613,11 @@
         "생활": "🤝",
         "교통": "🚌",
         "의료": "🏥",
+        "창업": "🚀",
+        "문화": "🎨",
+        "육아": "👶",
+        "노인": "👵",
+        "장애": "♿",
         "차단": "🚫"
     };
 
@@ -573,7 +633,11 @@
     const signUpMsg = document.getElementById("signUpMsg");
 
     // 로그인 상태에 따라 윗줄과 버튼 바꾸기
+    let loggedIn = false;
+
     function showLoginState(member) {
+        loggedIn = !!member;
+        loadHistory();
         if (member) {
             loginStatus.innerHTML = `🙂 <b>${escapeHtml(member.id)}</b>님 · 예전 대화를 기억하고 추천해요`;
             loginToggle.style.display = "none";
@@ -602,6 +666,32 @@
     async function readMember(response) {
         const text = await response.text();
         return text ? JSON.parse(text) : null;
+    }
+
+    // ---------- [11주차] 지난 추천 기록 ----------
+    // 서버가 대화 기억에서 (원하는 것 → 추천 정책)을 꺼내 줌. 기록이 없으면 칸을 숨김
+    async function loadHistory() {
+        const historyBox = document.getElementById("history");
+        try {
+            const list = await fetch("/policy/history").then(r => r.json());
+            if (list.length === 0) {
+                historyBox.classList.remove("show");
+                return;
+            }
+            document.getElementById("historySub").textContent = loggedIn
+                ? "로그인한 아이디로 저장된 대화 기억이에요. 다음 추천 때 AI가 이 기록을 참고해요."
+                : "이 브라우저에서 나눈 대화 기억이에요. 로그인하면 다음에 와도 이어서 기억해요.";
+            document.getElementById("historyList").innerHTML = list.map(h => `
+                <div class="history-item">
+                    <span class="history-want">${escapeHtml(h.want)}</span>
+                    <span class="history-arrow">→</span>
+                    <span class="history-policy">${icons[h.type] || "📌"} ${escapeHtml(h.policyName)}</span>
+                </div>
+            `).join("");
+            historyBox.classList.add("show");
+        } catch (err) {
+            historyBox.classList.remove("show");
+        }
     }
 
     // 새로고침해도 서버 세션에 로그인이 남아 있으면 표시
@@ -740,6 +830,7 @@
             ]);
 
             const policy = parsePolicy(text);
+            loadHistory();   // 방금 추천도 기록에 추가됐으니 다시 불러옴
             showResult(info, policy, hits);
 
         } catch (err) {

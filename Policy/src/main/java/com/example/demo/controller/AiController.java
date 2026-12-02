@@ -1,10 +1,12 @@
 package com.example.demo.controller;
 
+import com.example.demo.DTO.History;
 import com.example.demo.DTO.Hit;
 import com.example.demo.service.AiService;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.ai.document.Document;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -49,5 +51,15 @@ public class AiController {
             id = (String) session.getAttribute("loginUser");
         }
         return aiService.policyCheck(age, gender, income, want, disabled, id);
+    }
+
+    //지난 추천 기록 — 추천할 때와 같은 방법으로 대화 기억 ID를 정해서 꺼냄
+    @GetMapping("/history")
+    public List<History> history(HttpSession session){
+        String id = session.getId();
+        if(session.getAttribute("loginUser") != null){
+            id = (String) session.getAttribute("loginUser");
+        }
+        return aiService.history(id);
     }
 }

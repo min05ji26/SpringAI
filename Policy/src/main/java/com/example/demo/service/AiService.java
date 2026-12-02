@@ -7,6 +7,9 @@ import org.springframework.ai.chat.client.advisor.vectorstore.VectorStoreChatMem
 import org.springframework.ai.chat.memory.ChatMemory;
 import org.springframework.ai.chat.memory.MessageWindowChatMemory;
 import org.springframework.ai.chat.memory.repository.jdbc.JdbcChatMemoryRepository;
+import org.springframework.ai.chat.messages.Message;
+import org.springframework.ai.chat.messages.MessageType;
+import com.example.demo.DTO.History;
 import org.springframework.ai.chat.prompt.PromptTemplate;
 import org.springframework.ai.chat.prompt.SystemPromptTemplate;
 import org.springframework.ai.document.Document;
@@ -24,12 +27,18 @@ import org.springframework.core.io.Resource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 @Service
 public class AiService {
     private ChatClient chatClient;
+    //대화 기억. 추천할 때 Advisor가 쓰고, '지난 추천 기록'을 보여줄 때도 꺼내 씀 (KioskService 처럼 필드로 둠)
+    private ChatMemory chatMemory;
 
     //벡터를 주입. 어노테이션 필수!!
     @Autowired
@@ -42,7 +51,7 @@ public class AiService {
             ChatClient.Builder chatClientbuilder){
 
         //[11주차] AiService2 방식 — JDBC 대화 기억 (최근 대화 30개)
-        ChatMemory chatMemory = MessageWindowChatMemory.builder()
+        chatMemory = MessageWindowChatMemory.builder()
                 .chatMemoryRepository(jdbcChatMemoryRepository)
                 .maxMessages(30)
                 .build();
@@ -189,5 +198,32 @@ public class AiService {
                 .advisors(a -> a.param(ChatMemory.CONVERSATION_ID, id))
                 .call()
                 .content();
+    }
+
+    //④ 지난 추천 기록 — [11주차] chatMemory.get(id) 로 이 사람의 대화 기억을 꺼냄
+    //기억에는 (내가 보낸 질문, AI 답변)이 번갈아 저장되어 있음
+    //  질문(USER)  에서 "원하는 것 : ○○" 을,
+    //  답변(ASSISTANT) 에서 "policy_name":"○○" 을 꺼내서 한 줄로 묶음
+    public List<History> history(String id){
+        List<Message> messages = chatMemory.get(id);
+        List<History> result = new ArrayList<>();
+
+        String want = null;
+        for(Message message : messages){
+            if(message.getMessageType() == MessageType.USER){
+                Matcher m = Pattern.compile("원하는 것 : (.*)").matcher(message.getText());
+                want = m.find() ? m.group(1).trim() : null;
+            }
+            else if(message.getMessageType() == MessageType.ASSISTANT && want != null){
+                Matcher name = Pattern.compile("\"policy_name\"\\s*:\\s*\"([^\"]+)\"").matcher(message.getText());
+                Matcher type = Pattern.compile("\"type\"\\s*:\\s*\"([^\"]+)\"").matcher(message.getText());
+                if(name.find()){
+                    result.add(new History(want, name.group(1), type.find() ? type.group(1) : "기타"));
+                }
+                want = null;
+            }
+        }
+        Collections.reverse(result);    //최근 것이 위로
+        return result;
     }
 }
