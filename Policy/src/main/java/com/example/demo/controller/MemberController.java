@@ -9,8 +9,9 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-//회원가입 / 로그인 / 로그아웃
+//⑥ 회원가입 / 로그인 / 로그아웃 요청을 받는 곳 (실제 일은 MemberService)
 //로그인하면 아이디를 세션("loginUser")에 저장 → AiController가 꺼내서 대화 기억 ID로 씀
+//세션(HttpSession) : 브라우저마다 서버에 따로 생기는 저장 공간. 로그인 상태를 기억하는 데 씀
 @RestController
 @RequestMapping("/policy")
 public class MemberController {
@@ -32,6 +33,7 @@ public class MemberController {
         return member;
     }
 
+    //세션에서 아이디만 지움 → 이후 추천은 세션 ID로 기억 (회원 기억은 DB에 그대로 남아 다음 로그인 때 이어짐)
     @PostMapping("/logout")
     public void logout(HttpSession session){
         session.removeAttribute("loginUser");

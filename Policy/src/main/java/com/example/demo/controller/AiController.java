@@ -14,6 +14,11 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.ArrayList;
 import java.util.List;
 
+//추천에 관한 요청을 받는 곳 (실제 일은 AiService)
+//  /add     ① 정책 넣기 (ETL)
+//  /search  ② 후보 찾기 (벡터 검색만, AI 호출 없음)
+//  /reco    ③ 맞춤 추천 (후보 안에서 AI가 1개 선택)
+//  /history ⑦ 지난 추천 기록
 @RestController
 @RequestMapping("/policy")
 public class AiController {
@@ -28,6 +33,7 @@ public class AiController {
     }
 
     //벡터 검색 결과만 보기 (LLM 없이). Hit 객체로 담아서 돌려줌
+    //화면 아래 '벡터 검색으로 찾은 후보' 목록과 유사도 막대에 쓰임 (/reco 와 같은 조건으로 따로 부름)
     @PostMapping("/search")
     public List<Hit> searchPolicy(int age, String gender, int income, String want, boolean disabled){
         List<Document> documentlist = aiService.searchPolicy(age, gender, income, want, disabled);
