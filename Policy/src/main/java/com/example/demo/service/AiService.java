@@ -209,16 +209,33 @@ public class AiService {
         List<History> result = new ArrayList<>();
 
         String want = null;
+        String info = null;
+        List<History.Candidate> candidates = new ArrayList<>();
         for(Message message : messages){
+            String text = message.getText();
             if(message.getMessageType() == MessageType.USER){
-                Matcher m = Pattern.compile("원하는 것 : (.*)").matcher(message.getText());
-                want = m.find() ? m.group(1).trim() : null;
+                //"사용자정보 : 24살, 여자, ..., 원하는 것 : 자취방 월세"
+                Matcher i = Pattern.compile("사용자정보 : (.*)").matcher(text);
+                info = i.find() ? i.group(1).trim() : null;
+                Matcher w = Pattern.compile("원하는 것 : (.*)").matcher(text);
+                want = w.find() ? w.group(1).trim() : null;
+
+                //"[정책 목록]" 아래 줄들 : "- text: 정책명: 설명 (분류 : 주거)"
+                candidates = new ArrayList<>();
+                Matcher c = Pattern.compile("(?m)^- (?:text: )?([^:\\n]+): (.*) \\(분류 : ([^)]+)\\)$").matcher(text);
+                while(c.find()){
+                    candidates.add(new History.Candidate(c.group(1).trim(), c.group(3).trim(), c.group(2).trim()));
+                }
             }
             else if(message.getMessageType() == MessageType.ASSISTANT && want != null){
-                Matcher name = Pattern.compile("\"policy_name\"\\s*:\\s*\"([^\"]+)\"").matcher(message.getText());
-                Matcher type = Pattern.compile("\"type\"\\s*:\\s*\"([^\"]+)\"").matcher(message.getText());
+                Matcher name = Pattern.compile("\"policy_name\"\\s*:\\s*\"([^\"]+)\"").matcher(text);
+                Matcher type = Pattern.compile("\"type\"\\s*:\\s*\"([^\"]+)\"").matcher(text);
+                Matcher reason = Pattern.compile("\"reason\"\\s*:\\s*\"([^\"]*)\"").matcher(text);
                 if(name.find()){
-                    result.add(new History(want, name.group(1), type.find() ? type.group(1) : "기타"));
+                    result.add(new History(want, info, name.group(1),
+                            type.find() ? type.group(1) : "기타",
+                            reason.find() ? reason.group(1) : "",
+                            candidates));
                 }
                 want = null;
             }

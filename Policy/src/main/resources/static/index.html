@@ -439,9 +439,30 @@
             display: flex;
             align-items: center;
             gap: 8px;
-            padding: 6px 0;
+            width: 100%;
+            padding: 6px 4px;
+            border: none;
             border-top: 1px solid #eee;
+            background: none;
+            font: inherit;
+            text-align: left;
             line-height: 1.4;
+            cursor: pointer;
+        }
+
+        .history-item:hover,
+        .history-item.selected {
+            background-color: #f3f3f3;
+        }
+
+        .past-label {
+            display: inline-block;
+            font-size: 12px;
+            color: #555;
+            background-color: #eee;
+            border-radius: 10px;
+            padding: 3px 10px;
+            margin-bottom: 8px;
         }
 
         .history-want {
@@ -679,15 +700,24 @@
                 return;
             }
             document.getElementById("historySub").textContent = loggedIn
-                ? "로그인한 아이디로 저장된 대화 기억이에요. 다음 추천 때 AI가 이 기록을 참고해요."
-                : "이 브라우저에서 나눈 대화 기억이에요. 로그인하면 다음에 와도 이어서 기억해요.";
-            document.getElementById("historyList").innerHTML = list.map(h => `
-                <div class="history-item">
+                ? "로그인한 아이디로 저장된 대화 기억이에요. 누르면 그때 추천 결과를 다시 볼 수 있어요."
+                : "이 브라우저에서 나눈 대화 기억이에요. 누르면 그때 추천 결과를 다시 볼 수 있어요.";
+            const historyList = document.getElementById("historyList");
+            historyList.innerHTML = list.map((h, i) => `
+                <button type="button" class="history-item" data-index="${i}">
                     <span class="history-want">${escapeHtml(h.want)}</span>
                     <span class="history-arrow">→</span>
                     <span class="history-policy">${icons[h.type] || "📌"} ${escapeHtml(h.policyName)}</span>
-                </div>
+                </button>
             `).join("");
+            // 기록을 누르면 그때의 추천 결과를 아래 결과 칸에 다시 보여줌
+            historyList.querySelectorAll(".history-item").forEach(btn => {
+                btn.addEventListener("click", () => {
+                    historyList.querySelectorAll(".history-item").forEach(b => b.classList.remove("selected"));
+                    btn.classList.add("selected");
+                    showPastResult(list[btn.dataset.index]);
+                });
+            });
             historyBox.classList.add("show");
         } catch (err) {
             historyBox.classList.remove("show");
@@ -899,6 +929,41 @@
                 신청 전 <a href="https://www.bokjiro.go.kr" target="_blank" rel="noopener">복지로</a>에서 꼭 확인하세요.
             </div>
         `;
+    }
+
+    // 지난 기록 다시 보기 : 대화 기억에 저장된 그때의 입력·추천·후보를 그대로 보여줌 (새로 추천하지 않음)
+    function showPastResult(h) {
+        const icon = icons[h.type] || "📌";
+        resultBox.classList.add("show");
+        resultBox.innerHTML = `
+            <div class="past-label">🕘 지난 추천 기록</div>
+            <div class="summary">${escapeHtml(h.info || h.want)} 기준 추천 결과</div>
+            <div class="card">
+                <div class="icon">${icon}</div>
+                <div>
+                    <div class="type">${escapeHtml(h.type)}</div>
+                    <div class="name">${escapeHtml(h.policyName)}</div>
+                    ${h.reason ? `<div class="reason">${escapeHtml(h.reason)}</div>` : ""}
+                </div>
+            </div>
+
+            ${h.candidates.length === 0 ? "" : `
+                <div class="section-title">🔍 그때 벡터 검색으로 찾은 후보</div>
+                ${h.candidates.map(c => `
+                    <div class="hit ${c.name === h.policyName ? "picked" : ""}">
+                        <div class="hit-top">
+                            <span>${icons[c.type] || "📌"} ${escapeHtml(c.name)}${c.name === h.policyName ? " ✓" : ""}</span>
+                        </div>
+                        <div class="hit-text">${escapeHtml(c.text)}</div>
+                    </div>
+                `).join("")}
+            `}
+
+            <div class="notice">
+                ※ 대화 기억에 저장된 그때의 결과예요. 새로 추천받으려면 위에서 '정책 찾기'를 눌러주세요.
+            </div>
+        `;
+        resultBox.scrollIntoView({ behavior: "smooth", block: "start" });
     }
 
     function escapeHtml(str) {
