@@ -1,0 +1,821 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AI 맞춤 정책 추천 해설</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@500;700&family=Noto+Sans+KR:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: sticky section nav + one reading column; week cards and feature cards repeat one consistent shape */
+:root {
+  --bg: #ffffff;
+  --surface: #f4f6fb;
+  --surface-2: #e9eef9;
+  --fg: #1d2330;
+  --muted: #5d6577;
+  --line: #dde2ec;
+  --accent: #2f55c8;
+  --accent-soft: #e6ecfb;
+  --jdbc: #0f7a6b;
+  --jdbc-soft: #e2f3f0;
+  --vec: #7a4cc2;
+  --vec-soft: #efe8fa;
+  --warn: #b4441f;
+  --warn-soft: #fbeae3;
+  --font-display: "IBM Plex Sans KR", "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --font-body: "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #12151c; --surface: #1a1f2a; --surface-2: #222938; --fg: #e7eaf2; --muted: #9aa3b6; --line: #2c3446;
+    --accent: #8aa6ff; --accent-soft: #1f2a48; --jdbc: #4fd1bc; --jdbc-soft: #15302c; --vec: #b996f5; --vec-soft: #2a2140;
+    --warn: #f0906b; --warn-soft: #3a2219; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #12151c; --surface: #1a1f2a; --surface-2: #222938; --fg: #e7eaf2; --muted: #9aa3b6; --line: #2c3446;
+  --accent: #8aa6ff; --accent-soft: #1f2a48; --jdbc: #4fd1bc; --jdbc-soft: #15302c; --vec: #b996f5; --vec-soft: #2a2140;
+  --warn: #f0906b; --warn-soft: #3a2219; color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 16px; line-height: 1.7; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
+
+.nav {
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5;
+  background: var(--bg); border-bottom: 1px solid var(--line);
+}
+.nav-inner {
+  max-width: 960px; margin: 0 auto; display: flex; gap: 6px; overflow-x: auto;
+  padding-block: 10px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.nav a {
+  flex: none; font-size: 13.5px; text-decoration: none; color: var(--muted);
+  padding: 5px 11px; border-radius: 999px; border: 1px solid var(--line); white-space: nowrap;
+}
+.nav a:hover, .nav a:focus-visible { color: var(--accent); border-color: var(--accent); outline: none; }
+
+.wrap {
+  max-width: 960px; margin: 0 auto; display: grid; gap: 64px;
+  padding-block: 40px 80px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+section { display: grid; gap: 18px; min-width: 0; scroll-margin-top: 64px; }
+h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; line-height: 1.3; margin: 0; }
+h1 { font-size: clamp(30px, 5vw, 42px); }
+h2 { font-size: 26px; }
+h3 { font-size: 18px; }
+h4 { margin: 0; font-size: 13px; letter-spacing: .04em; color: var(--muted); }
+p { margin: 0; max-width: 68ch; }
+.eyebrow { font-size: 12px; letter-spacing: .08em; color: var(--accent); font-weight: 700; }
+.muted { color: var(--muted); }
+code { font-family: var(--font-mono); font-size: .86em; background: var(--surface); padding: 1px 5px; border-radius: 5px; overflow-wrap: anywhere; }
+ul, ol { margin: 0; padding-left: 1.25em; display: grid; gap: 6px; }
+li { max-width: 68ch; }
+
+/* hero */
+.hero { display: grid; gap: 18px; }
+.lead { font-size: 18px; max-width: 62ch; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { font-size: 13px; padding: 4px 10px; border-radius: 8px; background: var(--surface); color: var(--fg); }
+.chip b { color: var(--accent); margin-right: 4px; }
+.thesis { padding: 18px 20px; border-radius: 12px; background: var(--accent-soft); font-family: var(--font-display); font-weight: 700; font-size: 18px; }
+
+/* tables */
+.table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; }
+table { border-collapse: collapse; width: 100%; font-size: 14.5px; }
+th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+thead th { background: var(--surface); font-weight: 700; white-space: nowrap; }
+tbody tr:last-child td { border-bottom: none; }
+.wk { font-family: var(--font-mono); font-weight: 600; color: var(--accent); white-space: nowrap; }
+.t-min { min-width: 640px; }
+
+/* week cards */
+.weeks { display: grid; gap: 16px; }
+.week { border: 1px solid var(--line); border-radius: 14px; padding: 20px; display: grid; gap: 14px; scroll-margin-top: 64px; min-width: 0; }
+.week-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px 14px; }
+.week-head .date { font-family: var(--font-mono); font-weight: 600; color: var(--accent); font-size: 14px; }
+.week-head .folder { font-size: 13px; color: var(--muted); }
+.week-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.week-grid > div { display: grid; gap: 6px; align-content: start; min-width: 0; font-size: 14.5px; }
+.diff { background: var(--surface); border-radius: 10px; padding: 12px 14px; }
+.where { font-size: 13px; color: var(--muted); }
+@media (max-width: 760px) { .week-grid { grid-template-columns: 1fr; } }
+
+/* feature cards */
+.features { display: grid; gap: 18px; }
+.feature { border-radius: 14px; background: var(--surface); padding: 22px; display: grid; gap: 14px; scroll-margin-top: 64px; min-width: 0; }
+.feature-head { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: baseline; }
+.num { font-family: var(--font-mono); font-weight: 600; color: var(--accent); }
+.feature .tag { font-size: 12px; padding: 2px 8px; border-radius: 6px; background: var(--bg); color: var(--muted); }
+.feature .table-wrap { background: var(--bg); }
+.flow { font-family: var(--font-mono); font-size: 13px; line-height: 1.65; background: var(--bg); border-radius: 10px; padding: 14px 16px; overflow-x: auto; white-space: pre; margin: 0; }
+.say-line { border-left: 0; padding: 12px 14px; border-radius: 10px; background: var(--accent-soft); font-weight: 500; }
+.say-line b { color: var(--accent); margin-right: 6px; }
+
+/* diagram */
+.diagram { overflow-x: auto; border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
+.diagram svg { display: block; width: 100%; min-width: 700px; height: auto; }
+.diagram text { font-family: var(--font-body); }
+
+/* two-col cards */
+.two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.card { padding: 18px; border-radius: 12px; border: 1px solid var(--line); display: grid; gap: 8px; align-content: start; min-width: 0; font-size: 14.5px; }
+.card.fill { background: var(--surface); border-color: var(--surface); }
+.card.jdbc { background: var(--jdbc-soft); border-color: var(--jdbc-soft); }
+.card.jdbc h3 { color: var(--jdbc); }
+.card.vec { background: var(--vec-soft); border-color: var(--vec-soft); }
+.card.vec h3 { color: var(--vec); }
+.card.warn { background: var(--warn-soft); border-color: var(--warn-soft); }
+.card.warn h3 { color: var(--warn); }
+.step-label { font-family: var(--font-mono); font-size: 12px; font-weight: 600; color: var(--accent); }
+@media (max-width: 760px) { .two, .three { grid-template-columns: 1fr; } }
+
+/* stepper */
+.steps { display: flex; flex-wrap: wrap; gap: 8px; }
+.step-btn { font: inherit; font-size: 14px; cursor: pointer; border-radius: 999px; padding: 8px 14px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); }
+.step-btn[aria-selected="true"] { background: var(--accent); border-color: var(--accent); color: var(--bg); font-weight: 700; }
+.step-btn:focus-visible, .copy:focus-visible { outline: 3px solid var(--accent-soft); outline-offset: 2px; }
+.panel { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.box { border-radius: 12px; padding: 16px; display: grid; gap: 10px; align-content: start; min-width: 0; }
+.box h3 { font-size: 14px; }
+.box.jdbc { background: var(--jdbc-soft); } .box.jdbc h3 { color: var(--jdbc); }
+.box.vec { background: var(--vec-soft); } .box.vec h3 { color: var(--vec); }
+.box.result { grid-column: 1 / -1; background: var(--surface); }
+.msgs { display: grid; gap: 6px; font-size: 13.5px; }
+.msg { padding: 6px 10px; border-radius: 8px; background: var(--bg); overflow-wrap: anywhere; }
+.msg b { font-family: var(--font-mono); font-size: 11px; color: var(--muted); margin-right: 6px; }
+.empty { font-size: 13.5px; color: var(--muted); }
+.pick { display: flex; flex-wrap: wrap; gap: 8px; }
+.cand { font-size: 13.5px; padding: 5px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); }
+.cand.picked { border-color: var(--accent); color: var(--accent); font-weight: 700; }
+.cand.done { text-decoration: line-through; color: var(--muted); }
+@media (max-width: 760px) { .panel { grid-template-columns: 1fr; } }
+
+/* code */
+pre.code { margin: 0; overflow-x: auto; padding: 16px 18px; border-radius: 12px; background: var(--surface); font-family: var(--font-mono); font-size: 13px; line-height: 1.6; }
+pre.code .c { color: var(--muted); }
+pre.code .k { color: var(--accent); font-weight: 600; }
+
+/* say list */
+.says { display: grid; gap: 10px; }
+.say { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: start; padding: 14px 16px; border-radius: 12px; border: 1px solid var(--line); }
+.say .what { font-size: 12px; color: var(--accent); font-weight: 700; display: block; margin-bottom: 4px; }
+.copy { font: inherit; font-size: 13px; cursor: pointer; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--accent); background: var(--bg); color: var(--accent); white-space: nowrap; }
+@media (max-width: 560px) { .say { grid-template-columns: 1fr; } .copy { justify-self: start; } }
+footer { font-size: 13px; color: var(--muted); }
+
+/* flow steps */
+.flow-steps { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+.flow-steps li { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 14px; align-items: start; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; max-width: none; }
+.flow-steps li > div { display: grid; gap: 4px; min-width: 0; }
+.flow-steps p { font-size: 14.5px; }
+.fs-tag { font-family: var(--font-mono); font-size: 12px; font-weight: 600; text-align: center; padding: 4px 0; border-radius: 6px; background: var(--surface); color: var(--muted); }
+.fs-tag.r { background: var(--accent-soft); color: var(--accent); }
+.fs-tag.a { background: var(--jdbc-soft); color: var(--jdbc); }
+.fs-tag.g { background: var(--vec-soft); color: var(--vec); }
+.fs-exit { color: var(--warn); font-size: 13.5px; }
+@media (max-width: 560px) { .flow-steps li { grid-template-columns: 1fr; gap: 6px; } .fs-tag { justify-self: start; padding: 3px 10px; } }
+</style>
+
+<style>body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
+</head>
+<body>
+<nav class="nav" aria-label="목차">
+  <div class="nav-inner">
+    <a href="#overview">개요</a>
+    <a href="#structure">전체 구조</a>
+    <a href="#flow">추천 흐름</a>
+    <a href="#advisors">Advisor 3개</a>
+    <a href="#weeks">주차별 수업 코드</a>
+    <a href="#features">기능별 동작</a>
+    <a href="#rag">RAG</a>
+    <a href="#storage">벡터스토어·테이블</a>
+    <a href="#memory">대화 기억</a>
+    <a href="#mask">#mask</a>
+    <a href="#extra">수업 밖 추가</a>
+    <a href="#say">발표 문장</a>
+  </div>
+</nav>
+
+<div class="wrap">
+
+  <!-- ================= 개요 ================= -->
+  <section id="overview" class="hero">
+    <span class="eyebrow">SPRING AI 적용 프로젝트 · 웹서비스 실무 2026 · 김민지</span>
+    <h1>AI 맞춤 정책 추천</h1>
+    <p class="lead">나이·성별·월 소득·장애 여부와 원하는 도움을 넣으면, 2026년 기준 정책 113개 중에서 조건에 맞는 후보 3개를 벡터 검색으로 찾고, AI가 그 안에서 하나를 골라 이유와 함께 추천합니다. 로그인하면 지난 대화를 기억해 다음 추천에 반영합니다.</p>
+    <div class="thesis">AI가 정책을 지어내지 않도록, 고를 범위를 먼저 좁히고 기억과 안전장치는 Advisor에게 맡겼습니다.</div>
+    <div class="chips">
+      <span class="chip"><b>언어</b>Java 17</span>
+      <span class="chip"><b>프레임워크</b>Spring Boot 4.1</span>
+      <span class="chip"><b>AI</b>Spring AI 2.0.1</span>
+      <span class="chip"><b>답변</b>Groq gpt-oss-120b</span>
+      <span class="chip"><b>임베딩</b>Ollama bge-m3 (1024)</span>
+      <span class="chip"><b>DB</b>PostgreSQL 16 + pgvector</span>
+      <span class="chip"><b>데이터</b>정책 113개 · 13개 분류</span>
+    </div>
+  </section>
+
+  <!-- ================= 전체 구조 ================= -->
+  <section id="structure">
+    <h2>전체 구조</h2>
+    <p class="muted">컨트롤러는 요청을 받고 "누구인지"(로그인 아이디 또는 세션 ID)만 정해서 넘기고, 실제 일은 서비스가 합니다.</p>
+    <div class="diagram" role="img" aria-label="화면에서 컨트롤러, AiService의 네 단계, Groq와 Ollama, 그리고 PostgreSQL 테이블 네 개로 이어지는 구조">
+      <svg viewBox="0 0 900 360" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--muted)"/></marker>
+        </defs>
+        <rect x="10" y="20" width="150" height="200" rx="12" fill="var(--surface)" stroke="var(--line)"/>
+        <text x="25" y="48" font-size="15" font-weight="700" fill="var(--fg)">화면</text>
+        <text x="25" y="72" font-size="12" fill="var(--muted)">index.html</text>
+        <text x="25" y="100" font-size="12" fill="var(--fg)">나이·성별·소득·장애</text>
+        <text x="25" y="120" font-size="12" fill="var(--fg)">원하는 도움</text>
+        <text x="25" y="148" font-size="12" fill="var(--fg)">로그인 · 회원가입</text>
+        <text x="25" y="176" font-size="12" fill="var(--fg)">지난 추천 기록</text>
+        <text x="25" y="196" font-size="12" fill="var(--fg)">(누르면 다시 보기)</text>
+
+        <rect x="190" y="20" width="170" height="200" rx="12" fill="var(--surface)" stroke="var(--line)"/>
+        <text x="205" y="48" font-size="15" font-weight="700" fill="var(--fg)">Controller</text>
+        <text x="205" y="76" font-size="12" font-weight="700" fill="var(--fg)">AiController</text>
+        <text x="205" y="96" font-size="11.5" fill="var(--muted)" font-family="JetBrains Mono, monospace">/add /search /reco</text>
+        <text x="205" y="114" font-size="11.5" fill="var(--muted)" font-family="JetBrains Mono, monospace">/history</text>
+        <text x="205" y="146" font-size="12" font-weight="700" fill="var(--fg)">MemberController</text>
+        <text x="205" y="166" font-size="11.5" fill="var(--muted)" font-family="JetBrains Mono, monospace">/sign-up /login</text>
+        <text x="205" y="184" font-size="11.5" fill="var(--muted)" font-family="JetBrains Mono, monospace">/logout /me</text>
+
+        <rect x="390" y="20" width="300" height="200" rx="12" fill="var(--accent-soft)" stroke="var(--line)"/>
+        <text x="405" y="48" font-size="15" font-weight="700" fill="var(--fg)">AiService · MemberService</text>
+        <rect x="405" y="62" width="270" height="32" rx="7" fill="var(--bg)"/>
+        <text x="418" y="83" font-size="12.5" font-weight="700" fill="var(--warn)">① SafeGuardAdvisor</text>
+        <text x="662" y="83" text-anchor="end" font-size="11.5" fill="var(--accent)">10주차</text>
+        <rect x="405" y="100" width="270" height="32" rx="7" fill="var(--bg)"/>
+        <text x="418" y="121" font-size="12.5" font-weight="700" fill="var(--fg)">② 벡터 검색 필터+유사도</text>
+        <text x="662" y="121" text-anchor="end" font-size="11.5" fill="var(--accent)">6주차</text>
+        <rect x="405" y="138" width="270" height="32" rx="7" fill="var(--bg)"/>
+        <text x="418" y="159" font-size="12.5" font-weight="700" fill="var(--fg)">③ 프롬프트 템플릿+퓨샷</text>
+        <text x="662" y="159" text-anchor="end" font-size="11.5" fill="var(--accent)">4·5주차</text>
+        <rect x="405" y="176" width="270" height="32" rx="7" fill="var(--bg)"/>
+        <text x="418" y="197" font-size="12.5" font-weight="700" fill="var(--fg)">④ 대화 기억 Advisor 2개</text>
+        <text x="662" y="197" text-anchor="end" font-size="11.5" fill="var(--accent)">11·12주차</text>
+
+        <rect x="720" y="20" width="170" height="92" rx="12" fill="var(--surface)" stroke="var(--line)"/>
+        <text x="735" y="48" font-size="15" font-weight="700" fill="var(--fg)">Groq</text>
+        <text x="735" y="72" font-size="12" fill="var(--muted)">gpt-oss-120b</text>
+        <text x="735" y="94" font-size="12" fill="var(--fg)">답변 → JSON</text>
+        <rect x="720" y="128" width="170" height="92" rx="12" fill="var(--surface)" stroke="var(--line)"/>
+        <text x="735" y="156" font-size="15" font-weight="700" fill="var(--fg)">Ollama</text>
+        <text x="735" y="180" font-size="12" fill="var(--muted)">bge-m3</text>
+        <text x="735" y="202" font-size="12" fill="var(--fg)">문장 → 벡터 1024개</text>
+
+        <line x1="160" y1="120" x2="186" y2="120" stroke="var(--muted)" stroke-width="1.5" marker-end="url(#ar)"/>
+        <line x1="360" y1="120" x2="386" y2="120" stroke="var(--muted)" stroke-width="1.5" marker-end="url(#ar)"/>
+        <line x1="690" y1="66" x2="716" y2="66" stroke="var(--muted)" stroke-width="1.5" marker-end="url(#ar)"/>
+        <line x1="690" y1="174" x2="716" y2="174" stroke="var(--muted)" stroke-width="1.5" marker-end="url(#ar)"/>
+
+        <rect x="10" y="250" width="880" height="96" rx="12" fill="var(--bg)" stroke="var(--line)"/>
+        <text x="25" y="282" font-size="14" font-weight="700" fill="var(--fg)">PostgreSQL</text>
+        <text x="25" y="302" font-size="14" font-weight="700" fill="var(--fg)">+ pgvector</text>
+        <g font-size="12">
+          <rect x="150" y="266" width="170" height="64" rx="8" fill="var(--surface)"/>
+          <text x="162" y="290" font-weight="700" fill="var(--fg)" font-family="JetBrains Mono, monospace">policy_store</text>
+          <text x="162" y="314" fill="var(--muted)">정책 113개 · 벡터</text>
+          <rect x="335" y="266" width="185" height="64" rx="8" fill="var(--jdbc-soft)"/>
+          <text x="347" y="290" font-weight="700" fill="var(--jdbc)" font-family="JetBrains Mono, monospace">spring_ai_chat_memory</text>
+          <text x="347" y="314" fill="var(--muted)">최근 대화 · 글자</text>
+          <rect x="535" y="266" width="170" height="64" rx="8" fill="var(--vec-soft)"/>
+          <text x="547" y="290" font-weight="700" fill="var(--vec)" font-family="JetBrains Mono, monospace">policy_memory</text>
+          <text x="547" y="314" fill="var(--muted)">예전 대화 · 벡터</text>
+          <rect x="720" y="266" width="155" height="64" rx="8" fill="var(--surface)"/>
+          <text x="732" y="290" font-weight="700" fill="var(--fg)" font-family="JetBrains Mono, monospace">member</text>
+          <text x="732" y="314" fill="var(--muted)">회원 · BCrypt</text>
+        </g>
+        <line x1="540" y1="220" x2="540" y2="246" stroke="var(--muted)" stroke-width="1.5" marker-end="url(#ar)"/>
+      </svg>
+    </div>
+    <div class="table-wrap">
+      <table class="t-min">
+        <thead><tr><th>파일</th><th>역할</th></tr></thead>
+        <tbody>
+          <tr><td><code>AiController</code> / <code>AiService</code></td><td>추천에 관한 모든 것: 정책 넣기, 후보 찾기, 추천, 지난 기록</td></tr>
+          <tr><td><code>MemberController</code> / <code>MemberService</code></td><td>회원가입, 로그인, 로그아웃, 내 정보</td></tr>
+          <tr><td><code>Hit</code> · <code>Member</code> · <code>History</code></td><td>화면으로 보내는 값 상자 (record)</td></tr>
+          <tr><td><code>policies.json</code></td><td>2026년 정책 113개 (본문 + 필터용 나이·소득·성별·분류)</td></tr>
+          <tr><td><code>schema.sql</code></td><td>앱이 켜질 때 <code>policy_memory</code>, <code>member</code> 테이블 생성</td></tr>
+          <tr><td><code>index.html</code></td><td>입력 폼, 추천 카드, 후보 목록, 로그인·회원가입, 지난 추천 기록</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ================= 추천 흐름 ================= -->
+  <section id="flow">
+    <h2>추천 버튼을 누르면 일어나는 일</h2>
+    <p class="muted">검색(R)과 보강(A)은 내가 짠 코드가 먼저 끝내고, 생성(G)에서 <code>.call()</code>을 부르는 순간 Advisor 3개가 끼어듭니다.</p>
+    <ol class="flow-steps">
+      <li><span class="fs-tag">시작</span><div><b>추천 버튼 누르기</b><p>화면이 <code>/policy/reco</code>로 나이·성별·소득·장애·원하는 도움을 보냅니다. 컨트롤러가 기억 ID(로그인 아이디, 없으면 세션 ID)를 정합니다.</p></div></li>
+      <li><span class="fs-tag r">R 검색</span><div><b><code>searchPolicy()</code>로 후보 3개 찾기</b><p>필터(나이·소득·성별·장애)로 조건에 맞는 정책만 남기고, 그중 원하는 도움과 유사도 0.3 이상인 정책을 최대 3개 뽑습니다.</p><p class="fs-exit">후보가 0개면 여기서 끝: LLM을 부르지 않고 "해당 없음"을 바로 돌려줍니다.</p></div></li>
+      <li><span class="fs-tag a">A 보강</span><div><b>후보를 글자로 이어 템플릿에 넣기</b><p>후보 3개를 한 줄씩 이어 <code>policyList</code>를 만들고 <code>userTemplate</code>의 <code>{policyList}</code>에 넣습니다. <code>systemTemplate</code>에는 규칙과 퓨샷 예시가 들어갑니다.</p></div></li>
+      <li><span class="fs-tag g">G 생성</span><div><b><code>.call()</code> 호출 → Advisor가 차례로 끼어듦</b><p>① SafeGuard가 금지어를 검사하고(있으면 "요청 거절"로 끝), ② 최근 대화 30개를 붙이고, ③ 비슷한 예전 대화를 붙입니다.</p></div></li>
+      <li><span class="fs-tag g">G 생성</span><div><b>Groq(LLM)가 후보 중 1개 선택</b><p>후보 + 사용자 정보 + 기억을 보고, 규칙에 따라 목록 안에서 하나를 골라 <code>{policy_name, type, reason}</code> JSON으로 답합니다.</p></div></li>
+      <li><span class="fs-tag g">G 생성</span><div><b>돌아오는 길에 기억 저장</b><p>② <code>spring_ai_chat_memory</code>에 글자로, ③ <code>policy_memory</code>에 벡터로 이번 질문과 답을 저장합니다. 다음 추천 때 씁니다.</p></div></li>
+      <li><span class="fs-tag">끝</span><div><b><code>.content()</code>로 답 받기 → 카드 표시</b><p>JSON 글자를 받아 화면이 <code>{ }</code> 부분만 잘라 추천 카드로 그립니다.</p></div></li>
+    </ol>
+
+    <h3>"후보를 글자로 잇는다"는 뜻</h3>
+    <p>벡터 검색 결과는 <code>Document</code>라는 자바 객체 3개로 나옵니다. LLM은 글자만 읽을 수 있어서, 객체 3개를 한 덩어리 글자로 바꿔 줄줄이 붙입니다.</p>
+    <pre class="code"><code><span class="c">// policyCheck() 안</span>
+String policyList = "";
+for(Document document : documentlist){                 <span class="c">// 후보 3개를 하나씩 꺼내서</span>
+    policyList += "- " + document.getText()             <span class="c">// "- 설명"</span>
+               + " (분류 : " + 분류 + ")\n";              <span class="c">// "(분류 : 주거)" + 줄바꿈</span>
+}</code></pre>
+    <div class="two">
+      <div class="card fill">
+        <h3>policyList에 들어간 글자</h3>
+<pre class="flow" style="background:var(--bg)">- 청년월세 지원: 무주택 청년에게 월세를 … (분류 : 주거)
+- 청년전용 보증부월세대출: 월세 보증금을 … (분류 : 주거)
+- 기존주택 전세임대(청년): 공공기관이 … (분류 : 주거)</pre>
+      </div>
+      <div class="card fill">
+        <h3>LLM이 받는 user 프롬프트</h3>
+<pre class="flow" style="background:var(--bg)">[정책 목록]
+- 청년월세 지원: … (분류 : 주거)
+- 청년전용 보증부월세대출: … (분류 : 주거)
+- 기존주택 전세임대(청년): … (분류 : 주거)
+사용자정보 : 24살, 여자, 월 150만원,
+  장애 : 없음, 원하는 것 : 자취방 월세</pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= Advisor ================= -->
+  <section id="advisors">
+    <h2>내 Advisor 3개는 어디에 있고 무슨 일을 하나</h2>
+    <p><b>Advisor는 AI한테 가는 길목의 검문소</b>입니다. <code>.call()</code>로 AI를 부르면 질문이 검문소를 차례로 지나가며 검사받거나 정보를 더 싣고 가고, 답이 돌아올 때도 거꾸로 지나갑니다.</p>
+    <div class="table-wrap"><table class="t-min">
+      <thead><tr><th>무엇</th><th>위치</th></tr></thead>
+      <tbody>
+        <tr><td>만들어서 등록하는 곳</td><td><code>AiService</code> 생성자의 <code>defaultAdvisors(...)</code> (한 번만)</td></tr>
+        <tr><td>실제로 작동하는 순간</td><td><code>policyCheck()</code>의 <code>.call()</code> (호출할 때마다 자동)</td></tr>
+        <tr><td>누구의 기억인지 알려 주는 줄</td><td><code>.advisors(a -&gt; a.param(ChatMemory.CONVERSATION_ID, id))</code></td></tr>
+      </tbody>
+    </table></div>
+    <pre class="code"><code><span class="c">// AiService 생성자</span>
+this.chatClient = chatClientbuilder
+        .defaultAdvisors(
+                <span class="k">new SafeGuardAdvisor(</span>                                  <span class="c">// ① 보안 검색대</span>
+                        List.of("주민등록번호","계좌번호","카드번호","비밀번호","마약","폭탄","메롱"),
+                        "{ \"policy_name\":\"요청 거절\", ... }",
+                        Ordered.HIGHEST_PRECEDENCE),                    <span class="c">// 1등으로 실행</span>
+                <span class="k">MessageChatMemoryAdvisor.builder(chatMemory).build()</span>,      <span class="c">// ② 최근 메모장</span>
+                <span class="k">VectorStoreChatMemoryAdvisor.builder(...).build()</span>)        <span class="c">// ③ 옛날 일기장</span>
+        .build();</code></pre>
+    <div class="table-wrap"><table class="t-min">
+      <thead><tr><th>#</th><th>Advisor</th><th>비유</th><th>갈 때 (질문)</th><th>올 때 (답변)</th></tr></thead>
+      <tbody>
+        <tr><td>①</td><td><code>SafeGuardAdvisor</code> · 10주차</td><td>보안 검색대</td><td>금지어가 있으면 여기서 "요청 거절"하고 끝. LLM에 안 감</td><td>없음</td></tr>
+        <tr><td>②</td><td><code>MessageChatMemoryAdvisor</code> · 11주차</td><td>최근 메모장</td><td>이 사람의 최근 대화 30개를 붙임</td><td><code>spring_ai_chat_memory</code>에 글자로 저장</td></tr>
+        <tr><td>③</td><td><code>VectorStoreChatMemoryAdvisor</code> · 12주차</td><td>옛날 일기장 검색</td><td>이번 질문과 뜻이 비슷한 예전 대화를 붙임</td><td><code>policy_memory</code>에 벡터로 저장</td></tr>
+      </tbody>
+    </table></div>
+    <div class="two">
+      <div class="card fill">
+        <h3>왜 Advisor 파일이 따로 없나</h3>
+        <p>셋 다 Spring AI가 이미 만들어 둔 클래스라 <code>new</code>나 <code>builder()</code>로 꺼내 쓰기만 합니다. 금지어 목록·거절 메시지·순서 같은 설정값만 내 코드에 있고, 검사하고 막는 동작은 Spring AI 라이브러리 안에 있습니다. 수업 10주차도 <code>SafeGuardAdvisor</code>는 파일 없이 <code>AdvisorService</code> 생성자에서 바로 만들었습니다. 직접 만든 Advisor(<code>MaxCharLengthAdvisor</code> 등)만 클래스 파일이 필요합니다.</p>
+      </div>
+      <div class="card fill">
+        <h3>SafeGuard가 맨 먼저인 이유</h3>
+        <p><code>Ordered.HIGHEST_PRECEDENCE</code>로 1등을 줘서 LLM을 부르기 직전 Advisor 중 가장 먼저 실행됩니다. 금지어에 걸리면 ②③과 Groq가 실행되지 않아 개인정보가 외부 AI로 나가지 않고, 거절된 질문은 기억에도 남지 않습니다. 다만 벡터 검색은 <code>.call()</code> 전에 끝나서, 금지어를 넣어도 화면의 후보 목록은 뜨고 추천 카드만 거절로 나옵니다.</p>
+      </div>
+    </div>
+    <div class="table-wrap"><table class="t-min">
+      <thead><tr><th>일</th><th>누가 하나</th></tr></thead>
+      <tbody>
+        <tr><td>R 검색 (후보 찾기)</td><td>내가 짠 코드 <code>searchPolicy()</code></td></tr>
+        <tr><td>A 보강 (후보를 프롬프트에 붙이기)</td><td>내가 짠 코드 <code>policyList</code> + <code>{policyList}</code> (원래 QuestionAnswerAdvisor가 해 줄 수 있는 일)</td></tr>
+        <tr><td>금지어 차단</td><td>Advisor ① <code>SafeGuardAdvisor</code></td></tr>
+        <tr><td>대화 기억 붙이기·저장</td><td>Advisor ②③ ChatMemory Advisor 2개</td></tr>
+        <tr><td>G 생성 (답 만들기)</td><td>Groq(LLM), <code>.call().content()</code>로 부름</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <!-- ================= 주차별 ================= -->
+  <section id="weeks">
+    <h2>수업 코드를 프로젝트에 어떻게 썼나</h2>
+    <p class="muted">주차마다 수업 코드의 원래 기능, 프로젝트에 적용한 방법, 수업과 달라진 점을 나눠 적었습니다.</p>
+    <div class="table-wrap">
+      <table class="t-min">
+        <thead><tr><th>수업</th><th>주요 클래스·메서드</th><th>프로젝트에서의 쓰임</th></tr></thead>
+        <tbody>
+          <tr><td class="wk">9/09</td><td>LLM 호출 <code>.call().content()</code></td><td>추천 결과(JSON) 받아오기</td></tr>
+          <tr><td class="wk">9/16</td><td><code>ChatClient</code>, <code>ChatClient.Builder</code></td><td>Advisor 3개를 붙인 추천용 ChatClient</td></tr>
+          <tr><td class="wk">9/23</td><td><code>SystemPromptTemplate</code>, <code>PromptTemplate</code>, <code>render()</code></td><td>규칙은 system, 후보·사용자 정보는 user 템플릿</td></tr>
+          <tr><td class="wk">9/30</td><td>퓨샷 프롬프트, <code>{format}</code> 전달 방식</td><td>JSON 답 형식 고정, <code>{examples}</code>로 예시 전달</td></tr>
+          <tr><td class="wk">10/07</td><td><code>VectorStore.add</code>, <code>SearchRequest</code> (topK, threshold, filterExpression)</td><td>정책 후보 3개 검색, 조건 필터, 장애 필터</td></tr>
+          <tr><td class="wk">11/04</td><td><code>SafeGuardAdvisor</code>, Advisor 순서, <code>JdbcTemplate</code></td><td>민감 단어 차단, 회원가입·로그인</td></tr>
+          <tr><td class="wk">11/11</td><td><code>JdbcChatMemoryRepository</code>, <code>MessageWindowChatMemory</code>, <code>MessageChatMemoryAdvisor</code>, <code>CONVERSATION_ID</code></td><td>사람별 최근 대화 30개, 지난 추천 기록·다시 보기</td></tr>
+          <tr><td class="wk">11/18</td><td><code>TokenTextSplitter</code>, <code>vectorStore.add</code> (ETL), <code>VectorStoreChatMemoryAdvisor</code></td><td>정책 113개 적재, 비슷한 예전 대화 기억</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="weeks">
+      <article class="week" id="w0909">
+        <div class="week-head"><span class="date">9/09</span><h3>LLM 기본 호출</h3><span class="folder">레포 week01</span></div>
+        <div class="week-grid">
+          <div><h4>수업 원래 기능</h4><p>질문을 보내고 <code>.call().content()</code>로 답을 글자로 받는 가장 기본적인 AI 호출.</p></div>
+          <div><h4>프로젝트 적용</h4><p><code>policyCheck()</code> 마지막의 <code>.call().content()</code>가 Groq의 답(JSON 문자열)을 받습니다.</p></div>
+          <div class="diff"><h4>수업과 다른 점</h4><p>답을 그대로 보여주지 않고, 화면이 <code>{ }</code> 부분만 잘라 카드로 그립니다.</p></div>
+        </div>
+      </article>
+
+      <article class="week" id="w0916">
+        <div class="week-head"><span class="date">9/16</span><h3>ChatClient</h3><span class="folder">레포 week02</span></div>
+        <div class="week-grid">
+          <div><h4>수업 원래 기능</h4><p><code>ChatClient.Builder</code>로 클라이언트를 만들고 <code>prompt().user().call()</code>로 호출. 같은 주에 <code>stream()</code>과 temperature도 배움.</p></div>
+          <div><h4>프로젝트 적용</h4><p><code>AiService</code> 생성자에서 <code>chatClientbuilder.defaultAdvisors(...).build()</code>로 만들어 모든 추천이 이 클라이언트를 거칩니다.</p></div>
+          <div class="diff"><h4>수업과 다른 점</h4><p>만들 때 Advisor 3개를 기본으로 붙여 호출마다 자동 실행. <code>stream()</code>은 화면이 JSON을 다 받아 카드로 그려야 해서 쓰지 않음.</p></div>
+        </div>
+      </article>
+
+      <article class="week" id="w0923">
+        <div class="week-head"><span class="date">9/23</span><h3>프롬프트 템플릿</h3><span class="folder">레포 week03</span></div>
+        <div class="week-grid">
+          <div><h4>수업 원래 기능</h4><p><code>{language}</code>, <code>{statement}</code> 같은 빈칸이 있는 템플릿을 <code>render(Map)</code>으로 채움. 고정 내용은 <code>SystemPromptTemplate</code>, 바뀌는 내용은 <code>PromptTemplate</code> (<code>promptTemplate3</code>).</p></div>
+          <div><h4>프로젝트 적용</h4><p><code>systemTemplate</code>: 정책 추천 도우미, 목록 안에서만, JSON, reason 한 문장, 이미 추천한 건 피하기. <code>userTemplate</code>: <code>{policyList}</code> <code>{age}</code> <code>{gender}</code> <code>{income}</code> <code>{disabled}</code> <code>{want}</code>.</p></div>
+          <div class="diff"><h4>수업과 다른 점</h4><p>빈칸 <code>{policyList}</code>에 벡터 검색 결과를 넣어 RAG의 보강(A) 단계로 씀.</p></div>
+        </div>
+      </article>
+
+      <article class="week" id="w0930">
+        <div class="week-head"><span class="date">9/30</span><h3>퓨샷 · 출력 형식</h3><span class="folder">레포 week04</span></div>
+        <div class="week-grid">
+          <div><h4>수업 원래 기능</h4><p>예시를 보여줘 답 형식을 따라 하게 하는 퓨샷 프롬프트. 출력 컨버터의 형식 설명을 <code>{format}</code> 변수 값으로 넘기는 방식.</p></div>
+          <div><h4>프로젝트 적용</h4><p><code>FEW_SHOT</code> 예시 2개로 <code>{policy_name, type, reason}</code> JSON 고정. 예시는 <code>{examples}</code>로 넘김.</p></div>
+          <div class="diff"><h4>수업과 다른 점</h4><p>템플릿에 JSON <code>{ }</code>를 그대로 쓰면 변수로 착각해 에러가 나서 <code>{format}</code> 방식을 응용. <code>.entity()</code>는 쓰지 않고 문자열로 받음.</p></div>
+        </div>
+      </article>
+
+      <article class="week" id="w1007">
+        <div class="week-head"><span class="date">10/07</span><h3>임베딩 · 벡터 검색</h3><span class="folder">레포 week05</span></div>
+        <div class="week-grid">
+          <div><h4>수업 원래 기능</h4><p>문서를 <code>vectorStore.add()</code>로 저장하고 <code>SearchRequest</code>의 <code>query</code>·<code>topK</code>·<code>similarityThreshold</code>·<code>filterExpression</code>으로 비슷한 문서를 찾음.</p></div>
+          <div><h4>프로젝트 적용</h4><p><code>searchPolicy()</code>: <code>query(want)</code>, <code>topK(3)</code>, <code>similarityThreshold(0.3)</code>, 나이·소득·성별 필터.</p></div>
+          <div class="diff"><h4>수업과 다른 점</h4><p>필터를 요청마다 다르게 만들고, 장애가 없으면 <code>type != '장애'</code>를 추가. 검색 결과를 LLM에 넘기는 RAG의 검색(R) 단계로 씀.</p></div>
+        </div>
+      </article>
+
+      <article class="week" id="w1104">
+        <div class="week-head"><span class="date">11/04</span><h3>Advisor · 얼굴 로그인</h3><span class="folder">레포 week06</span></div>
+        <div class="week-grid">
+          <div><h4>수업 원래 기능</h4><p><code>SafeGuardAdvisor</code>는 금지어가 있으면 LLM 대신 거절 메시지를 돌려줌. Advisor A·B·C로 <code>getOrder()</code> 실행 순서. 얼굴 로그인은 <code>JdbcTemplate</code>으로 SQL 직접 작성.</p></div>
+          <div><h4>프로젝트 적용</h4><p>금지어 7개(주민등록번호, 계좌번호, 카드번호, 비밀번호, 마약, 폭탄, 메롱), <code>HIGHEST_PRECEDENCE</code>로 가장 먼저 실행. <code>MemberService</code>가 같은 <code>JdbcTemplate</code> 방식으로 <code>member</code> 테이블 사용.</p></div>
+          <div class="diff"><h4>수업과 다른 점</h4><p>거절 메시지를 JSON 모양으로 써서 카드로 표시. 가장 먼저 실행되어 거절된 질문은 기억에도 안 남음. 얼굴 대신 아이디 + BCrypt 비밀번호.</p></div>
+        </div>
+      </article>
+
+      <article class="week" id="w1111">
+        <div class="week-head"><span class="date">11/11</span><h3>대화 기억</h3><span class="folder">수업 zip test20261111</span></div>
+        <div class="week-grid">
+          <div><h4>수업 원래 기능</h4><p><code>JdbcChatMemoryRepository</code> + <code>MessageWindowChatMemory(maxMessages)</code> + <code>MessageChatMemoryAdvisor</code>로 최근 대화를 DB에 저장하고 붙임. <code>CONVERSATION_ID</code>에 <code>session.getId()</code>나 <code>userId</code>를 넘겨 사람별로 나눔.</p></div>
+          <div><h4>프로젝트 적용</h4><p><code>maxMessages(30)</code>. 기억 ID는 로그인했으면 회원 아이디, 아니면 세션 ID. <code>chatMemory.get(id)</code>로 지난 추천 기록과 다시 보기를 만듦.</p></div>
+          <div class="diff"><h4>수업과 다른 점</h4><p>아이디를 화면에서 받지 않고 로그인 때 세션에 저장한 값만 써서 남의 기억을 볼 수 없음. 기억을 화면에 보여주는 용도로도 씀.</p></div>
+        </div>
+      </article>
+
+      <article class="week" id="w1118">
+        <div class="week-head"><span class="date">11/18</span><h3>ETL · 벡터 대화 기억</h3><span class="folder">수업 zip 20261118</span></div>
+        <div class="week-grid">
+          <div><h4>수업 원래 기능</h4><p>ETL: <code>TextReader</code> → <code>TokenTextSplitter(800)</code> → <code>vectorStore.add()</code>. <code>VectorStoreChatMemoryAdvisor</code>로 대화를 벡터로 저장하고 비슷한 예전 대화를 꺼냄 (<code>AiService3</code>).</p></div>
+          <div><h4>프로젝트 적용</h4><p><code>addDocument()</code>: <code>JsonReader</code>로 <code>policies.json</code> → <code>TokenTextSplitter(800)</code> → <code>add()</code>. <code>PgVectorStore.builder(...).vectorTableName("policy_memory").dimensions(1024)</code> + <code>VectorStoreChatMemoryAdvisor</code>.</p></div>
+          <div class="diff"><h4>수업과 다른 점</h4><p>텍스트 대신 JSON을 읽어 나이·소득·성별을 필터용 메타데이터로 같이 넣음. 테이블 이름은 <code>policy_memory</code>, <code>schema.sql</code>이 생성.</p></div>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <!-- ================= 기능별 ================= -->
+  <section id="features">
+    <h2>기능별로 어떻게 돌아가나</h2>
+    <p class="muted">기능마다 하는 일, 흐름, 옵션과 제약, 발표용 한 문장입니다.</p>
+    <div class="features">
+
+      <article class="feature" id="f1">
+        <div class="feature-head"><span class="num">①</span><h3>정책 넣기 (ETL)</h3><span class="tag">12주차 · POST /policy/add</span></div>
+        <p><code>policies.json</code>의 정책 113개를 벡터로 바꿔 <code>policy_store</code>에 저장합니다.</p>
+<pre class="flow">"정책 데이터 넣기" → AiService.addDocument()
+  Extract   JsonReader로 policies.json 읽기 → Document 113개
+  Transform TokenTextSplitter로 길면 자르기
+  Load      vectorStore.add() → Ollama가 벡터로 → policy_store</pre>
+        <div class="table-wrap"><table>
+          <thead><tr><th>설정</th><th>값</th><th>의미</th></tr></thead>
+          <tbody>
+            <tr><td>본문 키</td><td><code>"text"</code></td><td>유사도 검색에 쓰는 설명</td></tr>
+            <tr><td>메타데이터</td><td>name, type, minAge, maxAge, maxIncome, gender</td><td>필터 조건 (소득 제한 없으면 9999)</td></tr>
+            <tr><td><code>withChunkSize</code></td><td>800</td><td>800토큰보다 긴 설명은 자름</td></tr>
+            <tr><td>주의</td><td>두 번 누르면 중복</td><td>처음 한 번만</td></tr>
+          </tbody>
+        </table></div>
+        <p class="say-line"><b>발표</b>정책을 코드에 쓰지 않고 JSON 파일에서 읽어 Extract·Transform·Load 순서로 벡터 DB에 넣었습니다.</p>
+      </article>
+
+      <article class="feature" id="f2">
+        <div class="feature-head"><span class="num">②</span><h3>후보 찾기 (벡터 검색 + 필터)</h3><span class="tag">6주차 · POST /policy/search</span></div>
+        <p>조건에 맞는 정책 중 "원하는 도움"과 가장 비슷한 3개를 찾습니다. 화면 아래 후보 목록과 유사도 막대에도 쓰입니다.</p>
+<pre class="flow">AiService.searchPolicy()
+  ① 필터 문자열 만들기   조건 → 정확하게 거르기
+  ② "원하는 것"과 비슷한 정책 찾기   유사도 → 유연하게
+  → 후보 최대 3개 → Hit(이름·분류·설명·점수)</pre>
+        <div class="table-wrap"><table>
+          <thead><tr><th>설정</th><th>값</th><th>의미</th></tr></thead>
+          <tbody>
+            <tr><td><code>query</code></td><td>원하는 도움</td><td>이 문장과 비슷한 정책</td></tr>
+            <tr><td><code>topK</code></td><td>3</td><td>후보 최대 3개</td></tr>
+            <tr><td><code>similarityThreshold</code></td><td>0.3</td><td>0.3 미만은 버림</td></tr>
+            <tr><td>나이</td><td><code>minAge &lt;= 나이 &amp;&amp; maxAge &gt;= 나이</code></td><td>대상 나이 범위 안</td></tr>
+            <tr><td>소득</td><td><code>maxIncome &gt;= 소득</code></td><td>소득 상한 이하</td></tr>
+            <tr><td>성별</td><td><code>gender in ['전체', 내 성별]</code></td><td>전체 대상 + 내 성별 대상</td></tr>
+            <tr><td>장애</td><td>없으면 <code>type != '장애'</code></td><td>장애인 전용 정책 제외</td></tr>
+          </tbody>
+        </table></div>
+        <p class="say-line"><b>발표</b>나이·소득·성별·장애처럼 정확해야 하는 조건은 필터로, 표현이 다양한 원하는 도움은 유사도로 찾았습니다.</p>
+      </article>
+
+      <article class="feature" id="f3">
+        <div class="feature-head"><span class="num">③</span><h3>맞춤 추천</h3><span class="tag">2·3·4·5주차 · POST /policy/reco</span></div>
+        <p>②에서 찾은 후보 3개 중 AI가 하나를 골라 이유와 함께 JSON으로 답합니다.</p>
+<pre class="flow">AiController: 기억 ID 정하기 (로그인 아이디 / 없으면 세션 ID)
+AiService.policyCheck()
+  ① searchPolicy()로 후보 찾기
+  ② 후보 0개 → LLM 안 부르고 "해당 없음" 바로 반환
+  ③ 후보를 "- 설명 (분류 : 주거)" 줄로 이어 policyList 만들기
+  ④ chatClient.prompt()
+       .system(규칙 + 퓨샷)   .user(후보 + 사용자 정보)
+       .advisors(CONVERSATION_ID = id)   .call().content()
+→ JSON 문자열 → 화면이 카드로 그림</pre>
+        <div class="table-wrap"><table>
+          <thead><tr><th>제약</th><th>목적</th></tr></thead>
+          <tbody>
+            <tr><td>"반드시 [정책 목록] 안에서만, 없는 정책은 만들지 마세요"</td><td>지어내기 방지</td></tr>
+            <tr><td>"추가 설명 없이 JSON 형식으로"</td><td>화면이 파싱할 수 있게</td></tr>
+            <tr><td>"reason은 한 문장"</td><td>카드에 짧게 표시</td></tr>
+            <tr><td>"이미 추천했던 정책보다 다른 정책 먼저"</td><td>같은 사람에게 반복 추천 줄이기</td></tr>
+            <tr><td>퓨샷 예시 2개를 <code>{examples}</code> 값으로</td><td>답 형식 고정, 템플릿 오류 방지</td></tr>
+          </tbody>
+        </table></div>
+        <p class="say-line"><b>발표</b>AI가 직접 정책을 찾지 않고, 벡터 검색으로 고른 후보 3개 안에서만 선택하게 해 없는 정책을 지어내지 않게 했습니다.</p>
+      </article>
+
+      <article class="feature" id="f4">
+        <div class="feature-head"><span class="num">④</span><h3>안전장치 (SafeGuardAdvisor)</h3><span class="tag">10주차</span></div>
+        <p>민감한 단어가 들어오면 AI를 부르지 않고 바로 거절합니다.</p>
+<pre class="flow">.call() → SafeGuardAdvisor가 프롬프트 전체에서 금지어 검사
+  있음 → 거절 JSON 반환하고 끝 (뒤 Advisor·Groq 실행 안 됨)
+  없음 → 다음 Advisor로</pre>
+        <div class="table-wrap"><table>
+          <thead><tr><th>설정</th><th>값</th><th>의미</th></tr></thead>
+          <tbody>
+            <tr><td>금지어</td><td>주민등록번호, 계좌번호, 카드번호, 비밀번호, 마약, 폭탄, 메롱</td><td>이 단어가 있으면 차단</td></tr>
+            <tr><td>거절 메시지</td><td><code>{"policy_name":"요청 거절","type":"차단",...}</code></td><td>화면이 카드로 그리게 JSON 모양</td></tr>
+            <tr><td>순서</td><td><code>Ordered.HIGHEST_PRECEDENCE</code></td><td>가장 먼저 → 거절된 질문은 기억에 안 남음</td></tr>
+            <tr><td>주의</td><td>프롬프트 전체 검사</td><td>정책 설명의 '계좌'를 넣으면 모든 추천이 막혀서 '계좌번호'처럼 구체적으로</td></tr>
+          </tbody>
+        </table></div>
+        <p class="say-line"><b>발표</b>SafeGuardAdvisor를 가장 앞에 두어 개인정보나 민감한 단어가 있으면 LLM을 호출하기 전에 차단했습니다.</p>
+      </article>
+
+      <article class="feature" id="f5">
+        <div class="feature-head"><span class="num">⑤</span><h3>대화 기억 (Advisor 2개)</h3><span class="tag">11·12주차</span></div>
+        <p>같은 사람의 이전 질문과 답을 프롬프트에 붙여 이미 추천한 정책은 피하고 흐름을 이어 갑니다. 자세한 예시는 <a href="#memory">대화 기억</a>에 있습니다.</p>
+        <div class="table-wrap"><table>
+          <thead><tr><th>설정</th><th>값</th><th>의미</th></tr></thead>
+          <tbody>
+            <tr><td><code>maxMessages</code></td><td>30</td><td>최근 메시지 30개(질문+답 15번)</td></tr>
+            <tr><td><code>initialize-schema</code></td><td>always</td><td><code>spring_ai_chat_memory</code> 자동 생성</td></tr>
+            <tr><td><code>vectorTableName</code></td><td>policy_memory</td><td>예전 대화 벡터 저장소</td></tr>
+            <tr><td><code>initializeSchema</code></td><td>false</td><td>테이블은 <code>schema.sql</code>이 만듦</td></tr>
+            <tr><td><code>dimensions</code></td><td>1024</td><td>bge-m3 벡터 길이와 같아야 함</td></tr>
+            <tr><td>비슷한 예전 대화 개수</td><td>기본 20</td><td>따로 설정하지 않음</td></tr>
+            <tr><td>기억 ID</td><td>아이디 / 세션 ID</td><td>사람마다 기억 분리</td></tr>
+          </tbody>
+        </table></div>
+        <p class="say-line"><b>발표</b>최근 대화는 JDBC에, 예전 대화는 벡터로 저장해서 같은 아이디로 다시 물으면 이미 추천한 정책을 피해 다른 지원을 찾아 줍니다.</p>
+      </article>
+
+      <article class="feature" id="f6">
+        <div class="feature-head"><span class="num">⑥</span><h3>회원가입 · 로그인</h3><span class="tag">10주차 구조 응용 · /sign-up /login /logout /me</span></div>
+        <p>아이디로 사람을 구분해 기억을 이어 주고, 내 정보를 입력칸에 자동으로 채웁니다.</p>
+<pre class="flow">회원가입  검사 → SELECT COUNT(*)로 중복 확인 → BCrypt 암호화 → INSERT member
+로그인    SELECT 아이디 → encoder.matches() → 세션에 "loginUser" 저장
+          → Member(id, age, gender, income, disabled) → 입력칸 자동 채움
+새로고침  GET /me → 세션의 아이디로 회원 정보 다시 가져옴
+로그아웃  세션에서 "loginUser" 삭제 (회원 기억은 DB에 그대로)</pre>
+        <div class="table-wrap"><table>
+          <thead><tr><th>제약</th><th>방법</th></tr></thead>
+          <tbody>
+            <tr><td>아이디 필수, 비밀번호 4자 이상</td><td><code>signUp()</code> 첫 줄 검사</td></tr>
+            <tr><td>동일 아이디 가입 불가</td><td><code>COUNT(*)</code> 검사 + DB <code>PRIMARY KEY</code></td></tr>
+            <tr><td>비밀번호 암호화</td><td><code>encode()</code>로 저장, <code>matches()</code>로 비교</td></tr>
+            <tr><td>비밀번호는 화면에 안 보냄</td><td><code>toMember()</code>에서 password를 뺌</td></tr>
+            <tr><td>남의 기억 못 봄</td><td>기억 ID를 세션에서만 꺼냄</td></tr>
+            <tr><td>비회원도 사용 가능</td><td><code>session.getId()</code>로 기억</td></tr>
+          </tbody>
+        </table></div>
+        <p class="say-line"><b>발표</b>로그인한 아이디를 세션에 저장해 대화 기억의 이름표로 쓰고, 비밀번호는 BCrypt로 암호화했습니다.</p>
+      </article>
+
+      <article class="feature" id="f7">
+        <div class="feature-head"><span class="num">⑦</span><h3>지난 추천 기록 · 다시 보기</h3><span class="tag">11주차 · GET /policy/history</span></div>
+        <p>저장된 대화 기억에서 "원하는 것 → 추천 정책" 목록을 보여주고, 누르면 그때 결과를 그대로 다시 보여줍니다.</p>
+<pre class="flow">chatMemory.get(id) → [질문, 답변, 질문, 답변, ...]
+  질문(USER)      "사용자정보 : …", "원하는 것 : …", 후보 줄들
+  답변(ASSISTANT) policy_name, type, reason
+→ History 목록 (최근 것이 위로) → 한 줄 클릭 → 그때 카드·이유·후보 표시</pre>
+        <div class="table-wrap"><table>
+          <thead><tr><th>제약</th><th>내용</th></tr></thead>
+          <tbody>
+            <tr><td>새로 추천하지 않음</td><td>저장된 내용만 보여줌 (AI 호출 없음)</td></tr>
+            <tr><td>최근 30개 안에서만</td><td><code>maxMessages(30)</code> 창 안의 기록</td></tr>
+            <tr><td>거절된 질문은 없음</td><td>SafeGuard가 먼저 막아 저장되지 않음</td></tr>
+            <tr><td>다시 로그인해도 유지</td><td>기억이 아이디로 DB에 저장됨</td></tr>
+          </tbody>
+        </table></div>
+        <p class="say-line"><b>발표</b>대화 기억에 저장된 질문과 답변을 chatMemory.get으로 꺼내, 지난 추천 목록과 그때의 결과를 다시 볼 수 있게 했습니다.</p>
+      </article>
+    </div>
+  </section>
+
+  <!-- ================= RAG ================= -->
+  <section id="rag">
+    <h2>맞춤 추천은 RAG를 직접 구현했다</h2>
+    <p>RAG는 찾아서(Retrieval) 프롬프트에 붙여서(Augmented) 답을 만든다(Generation)는 뜻입니다. LLM이 자기 기억만으로 답하면 없는 정책을 지어낼 수 있어서, 진짜 자료를 먼저 찾아 보여주고 그걸 보고 답하게 했습니다.</p>
+    <div class="three">
+      <div class="card fill"><span class="step-label">R · 검색</span><h3>searchPolicy()</h3><p><code>similaritySearch</code> + <code>filterExpression</code>으로 정책 113개 중 후보 3개 (6주차)</p></div>
+      <div class="card fill"><span class="step-label">A · 보강</span><h3>policyList → {policyList}</h3><p>후보를 글자로 이어 <code>userTemplate</code> 빈칸에 넣음 (4주차)</p></div>
+      <div class="card fill"><span class="step-label">G · 생성</span><h3>.call().content()</h3><p>"목록 안에서만" 규칙과 퓨샷으로 1개를 JSON으로 (2·3·5주차)</p></div>
+    </div>
+    <h3>QuestionAnswerAdvisor 대신 직접 짠 이유</h3>
+    <div class="table-wrap"><table class="t-min">
+      <thead><tr><th>필요한 것</th><th>직접 구현</th><th>QuestionAnswerAdvisor</th></tr></thead>
+      <tbody>
+        <tr><td>사람마다 다른 필터</td><td>요청마다 필터 문자열을 만들어 넣음</td><td>따로 설정 필요</td></tr>
+        <tr><td>후보 0개면 LLM 호출 안 함</td><td><code>isEmpty()</code>면 바로 "해당 없음"</td><td>결과가 없어도 LLM 호출</td></tr>
+        <tr><td>화면에 후보와 유사도 표시</td><td>같은 <code>searchPolicy()</code>를 <code>/search</code>에서도 씀</td><td>검색 결과가 Advisor 안에 숨음</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <!-- ================= 저장소 ================= -->
+  <section id="storage">
+    <h2>벡터스토어 2개, 테이블 4개</h2>
+    <p class="muted">모두 같은 PostgreSQL DB 안에 있고, 하는 일이 달라 테이블만 나눴습니다. 두 벡터스토어는 같은 임베딩 모델(Ollama bge-m3, 1024)을 씁니다.</p>
+    <div class="table-wrap"><table class="t-min">
+      <thead><tr><th>테이블</th><th>종류</th><th>만드는 방법</th><th>하는 일</th></tr></thead>
+      <tbody>
+        <tr><td><code>policy_store</code></td><td>VectorStore ① (<code>@Autowired vectorStore</code>)</td><td>스프링 자동 (<code>table-name=policy_store</code>)</td><td>정책 113개 저장·검색</td></tr>
+        <tr><td><code>policy_memory</code></td><td>VectorStore ② (<code>chatMemoryVectorStore</code>)</td><td>생성자에서 <code>PgVectorStore.builder</code>, 테이블은 <code>schema.sql</code></td><td>예전 대화를 벡터로</td></tr>
+        <tr><td><code>spring_ai_chat_memory</code></td><td>일반 테이블</td><td><code>JdbcChatMemoryRepository</code> 자동</td><td>최근 대화를 글자로</td></tr>
+        <tr><td><code>member</code></td><td>일반 테이블</td><td><code>schema.sql</code></td><td>회원 (BCrypt)</td></tr>
+      </tbody>
+    </table></div>
+    <div class="two">
+      <div class="card"><h3>정책과 대화를 왜 나눴나</h3><p>한 곳에 넣으면 정책을 검색할 때 누군가의 대화("자취방 월세가 부담돼요")가 정책 대신 후보로 섞여 나옵니다.</p></div>
+      <div class="card"><h3>두 기억을 왜 나눴나</h3><p>Spring AI가 정한 방식이 다릅니다. JDBC 기억은 일반 테이블에 순서대로, 벡터 기억은 pgvector 테이블에 뜻으로 저장합니다.</p></div>
+    </div>
+  </section>
+
+  <!-- ================= 대화 기억 ================= -->
+  <section id="memory">
+    <h2>대화 기억: 같은 아이디로 세 번 물어보면</h2>
+    <div class="two">
+      <div class="card jdbc"><h3>최근 대화 · JDBC</h3><p><code>MessageChatMemoryAdvisor</code>가 <code>spring_ai_chat_memory</code>에서 최근 30개를 순서대로 꺼내 붙입니다. 방금 나눈 흐름을 그대로 이어 갑니다.</p></div>
+      <div class="card vec"><h3>예전 대화 · 벡터</h3><p><code>VectorStoreChatMemoryAdvisor</code>가 <code>policy_memory</code>에서 이번 질문과 뜻이 비슷한 대화를 찾아 붙입니다. 30개 창에서 밀려난 오래된 관심사도 찾아냅니다.</p></div>
+    </div>
+    <p class="muted">24살, 여자, 월 150만원으로 로그인해서 차례로 질문했을 때입니다. 버튼을 눌러 단계를 바꿔 보세요.</p>
+    <div class="steps" role="tablist" aria-label="질문 단계">
+      <button class="step-btn" role="tab" id="tab-0" aria-selected="true" aria-controls="panel" data-step="0">1. 자취방 월세가 부담돼요</button>
+      <button class="step-btn" role="tab" id="tab-1" aria-selected="false" aria-controls="panel" data-step="1">2. 목돈 모으기</button>
+      <button class="step-btn" role="tab" id="tab-2" aria-selected="false" aria-controls="panel" data-step="2">3. 월세 말고 다른 주거 지원도 있어?</button>
+    </div>
+    <div class="panel" id="panel" role="tabpanel" aria-live="polite">
+      <div class="box jdbc"><h3>최근 대화에서 붙는 것</h3><div class="msgs" id="jdbcMsgs"></div></div>
+      <div class="box vec"><h3>비슷한 예전 대화로 붙는 것</h3><div class="msgs" id="vecMsgs"></div></div>
+      <div class="box result"><h3>벡터 검색 후보와 AI의 선택</h3><div class="pick" id="cands"></div><p id="resultNote" class="muted" style="font-size:14px"></p></div>
+    </div>
+    <div class="two">
+      <div class="card fill"><h3>피하게 되는 이유</h3><ul><li>기억이 있어 예전에 무엇을 추천했는지 봅니다.</li><li>규칙이 "이미 추천한 정책보다 다른 정책 먼저"라고 알려 줍니다.</li><li>후보가 3개라 고를 다른 정책이 있습니다.</li></ul></div>
+      <div class="card warn"><h3>한계</h3><ul><li>"먼저 고려"라는 지시라 100% 보장은 아닙니다.</li><li>후보 3개 안에서만 바꿉니다.</li><li>비회원은 브라우저를 닫으면 기억이 끊깁니다.</li></ul></div>
+    </div>
+  </section>
+
+  <!-- ================= mask ================= -->
+  <section id="mask">
+    <h2>#mask: 개인정보 가림은 SafeGuard로 대신했다</h2>
+    <div class="table-wrap"><table class="t-min">
+      <thead><tr><th></th><th>수업 MaskingAdvisor (11/11)</th><th>이 프로젝트</th></tr></thead>
+      <tbody>
+        <tr><td>방식</td><td>AI 답변 속 전화번호·주민번호·이메일을 정규식으로 <code>****</code> 처리</td><td><code>SafeGuardAdvisor</code>로 질문 자체를 막음</td></tr>
+        <tr><td>결과</td><td>답은 오되 개인정보만 가려짐</td><td>AI를 아예 부르지 않고 거절 카드 표시, 기억에도 안 남음</td></tr>
+        <tr><td>이유</td><td colspan="2">AI 답변이 정책 이름과 이유뿐이라 가릴 개인정보가 나올 일이 거의 없어서, 입력 단계에서 막는 쪽을 택했습니다.</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <!-- ================= extra ================= -->
+  <section id="extra">
+    <h2>수업 밖에서 추가한 것</h2>
+    <div class="table-wrap"><table class="t-min">
+      <thead><tr><th>기능</th><th>내용</th></tr></thead>
+      <tbody>
+        <tr><td>회원가입 + BCrypt</td><td><code>spring-security-crypto</code>로 비밀번호 암호화, 중복 아이디 차단</td></tr>
+        <tr><td>장애 여부 필터</td><td>6주차 <code>filterExpression</code> 응용</td></tr>
+        <tr><td>지난 추천 다시 보기</td><td>저장된 기억을 정규식으로 나눠 그때 결과 재표시</td></tr>
+        <tr><td>RAG 직접 구현</td><td>검색 → 프롬프트 → 생성을 코드로, 후보 0개면 LLM 호출 안 함</td></tr>
+        <tr><td>2026년 정책 113개</td><td>2026 기준중위소득으로 소득 상한 계산, 신규 가입이 끝난 청년도약계좌 제외</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <!-- ================= 발표 ================= -->
+  <section id="say">
+    <h2>발표에서 이렇게 말하기</h2>
+    <div class="says">
+      <div class="say"><div><span class="what">한 줄 소개</span><span class="t">AI가 정책을 지어내지 않도록, 벡터 검색으로 고를 범위를 먼저 좁히고 기억과 안전장치는 Advisor에게 맡긴 맞춤 정책 추천 서비스입니다.</span></div><button class="copy" type="button">복사</button></div>
+      <div class="say"><div><span class="what">RAG</span><span class="t">벡터 검색으로 조건에 맞는 후보 3개를 먼저 찾고, 그 목록을 프롬프트에 넣어 LLM이 목록 안에서만 고르게 하는 RAG 구조를 직접 구현했습니다.</span></div><button class="copy" type="button">복사</button></div>
+      <div class="say"><div><span class="what">벡터 검색</span><span class="t">나이·소득·성별·장애처럼 정확해야 하는 조건은 필터로, 표현이 다양한 원하는 도움은 유사도로 찾았습니다.</span></div><button class="copy" type="button">복사</button></div>
+      <div class="say"><div><span class="what">안전장치</span><span class="t">SafeGuardAdvisor를 가장 앞에 두어 개인정보나 민감한 단어가 있으면 LLM을 호출하기 전에 차단했습니다.</span></div><button class="copy" type="button">복사</button></div>
+      <div class="say"><div><span class="what">대화 기억</span><span class="t">최근 대화는 JDBC에, 예전 대화는 벡터로 저장해서 같은 아이디로 다시 물으면 이미 추천한 정책을 피해 다른 지원을 찾아 줍니다.</span></div><button class="copy" type="button">복사</button></div>
+      <div class="say"><div><span class="what">ETL</span><span class="t">2026년 정책 113개를 JSON 파일에서 읽어 Extract·Transform·Load 순서로 벡터 DB에 넣었습니다.</span></div><button class="copy" type="button">복사</button></div>
+      <div class="say"><div><span class="what">저장소</span><span class="t">정책 검색용과 대화 기억용 벡터 저장소를 테이블을 나눠 두 개 사용해서 정책을 찾을 때 대화 내용이 섞이지 않게 했습니다.</span></div><button class="copy" type="button">복사</button></div>
+    </div>
+  </section>
+
+  <footer>코드: github.com/min05ji26/SpringAI (Policy 폴더) · 정책 자료는 2026년 기준 요약이라 실제 지원 조건과 다를 수 있습니다.</footer>
+</div>
+
+<script>
+(function () {
+  var steps = [
+    { jdbc: [], vec: [],
+      cands: [{ n: "청년월세 지원", s: "picked" }, { n: "청년전용 보증부월세대출", s: "" }, { n: "기존주택 전세임대(청년)", s: "" }],
+      note: "첫 질문이라 붙는 기억이 없습니다. AI는 후보 중 청년월세 지원을 고르고, 이 질문과 답이 두 테이블에 저장됩니다." },
+    { jdbc: [{ r: "USER", t: "원하는 것 : 자취방 월세가 부담돼요" }, { r: "AI", t: "청년월세 지원" }],
+      vec: [{ r: "USER", t: "원하는 것 : 자취방 월세가 부담돼요" }, { r: "AI", t: "청년월세 지원" }],
+      cands: [{ n: "청년내일저축계좌", s: "picked" }, { n: "내 집 마련 디딤돌대출", s: "" }, { n: "장병내일준비적금", s: "" }],
+      note: "주제가 달라 후보도 달라집니다. 겹치는 정책이 없어 청년내일저축계좌를 고릅니다." },
+    { jdbc: [{ r: "USER", t: "원하는 것 : 자취방 월세가 부담돼요" }, { r: "AI", t: "청년월세 지원" }, { r: "USER", t: "원하는 것 : 목돈 모으기" }, { r: "AI", t: "청년내일저축계좌" }],
+      vec: [{ r: "USER", t: "원하는 것 : 자취방 월세가 부담돼요" }, { r: "AI", t: "청년월세 지원" }],
+      cands: [{ n: "청년월세 지원", s: "done" }, { n: "청년전용 보증부월세대출", s: "" }, { n: "청년 버팀목 전세자금대출", s: "picked" }],
+      note: "벡터 기억이 '월세' 질문과 비슷한 1번 대화를 찾아 붙입니다. AI는 청년월세 지원을 이미 추천한 것을 보고, 규칙에 따라 청년 버팀목 전세자금대출을 고릅니다." }
+  ];
+  var tabs = Array.prototype.slice.call(document.querySelectorAll(".step-btn"));
+  function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+  function msgs(list) {
+    if (!list.length) return '<div class="empty">아직 저장된 대화가 없습니다.</div>';
+    return list.map(function (m) { return '<div class="msg"><b>' + m.r + '</b>' + esc(m.t) + '</div>'; }).join("");
+  }
+  function render(i) {
+    var s = steps[i];
+    document.getElementById("jdbcMsgs").innerHTML = msgs(s.jdbc);
+    document.getElementById("vecMsgs").innerHTML = msgs(s.vec);
+    document.getElementById("cands").innerHTML = s.cands.map(function (c) {
+      var mark = c.s === "picked" ? " ✓" : (c.s === "done" ? " (이미 추천)" : "");
+      return '<span class="cand ' + c.s + '">' + esc(c.n) + mark + '</span>';
+    }).join("");
+    document.getElementById("resultNote").textContent = s.note;
+    tabs.forEach(function (t, k) { t.setAttribute("aria-selected", k === i ? "true" : "false"); });
+  }
+  tabs.forEach(function (t) { t.addEventListener("click", function () { render(Number(t.dataset.step)); }); });
+  render(0);
+
+  Array.prototype.forEach.call(document.querySelectorAll(".say"), function (row) {
+    var btn = row.querySelector(".copy");
+    var textEl = row.querySelector(".t");
+    btn.addEventListener("click", function () {
+      function selectText() {
+        var r = document.createRange(); r.selectNodeContents(textEl);
+        var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
+        btn.textContent = "선택됨";
+      }
+      try { navigator.clipboard.writeText(textEl.textContent).then(function () { btn.textContent = "복사됨"; }, selectText); }
+      catch (e) { selectText(); }
+    });
+  });
+})();
+</script>
+
+</body>
+</html>
