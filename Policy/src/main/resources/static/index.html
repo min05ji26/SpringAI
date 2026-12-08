@@ -324,7 +324,6 @@
             to { transform: rotate(360deg); }
         }
 
-        /* 회원가입 / 로그인 영역 */
         .login {
             border-bottom: 1px solid #ddd;
             padding: 14px 20px;
@@ -412,7 +411,6 @@
             color: #888;
             min-height: 16px;
         }
-        /* 지난 추천 기록 (대화 기억에서 꺼낸 것) */
         .history {
             display: none;
             border-bottom: 1px solid #ddd;
@@ -493,7 +491,6 @@
         <p>정책 DB에서 조건에 맞는 정책을 벡터 검색으로 찾고, AI가 그 중에서 골라드려요</p>
     </div>
 
-    <!-- 회원가입 / 로그인 : 로그인하면 회원 아이디로 대화 기억, 안 하면 세션 ID로 기억 (그냥 써도 됨) -->
     <div class="login">
         <div class="login-top">
             <span id="loginStatus" class="login-status">로그인 없이도 쓸 수 있어요. 로그인하면 예전 추천을 계속 기억해요</span>
@@ -504,7 +501,6 @@
             </div>
         </div>
 
-        <!-- 로그인 칸 -->
         <div id="loginForm" class="login-form">
             <input type="text" id="loginId" placeholder="아이디">
             <input type="password" id="loginPw" placeholder="비밀번호">
@@ -514,7 +510,6 @@
             <span id="loginMsg" class="login-msg">로그인하면 내 정보가 아래 칸에 자동으로 채워져요.</span>
         </div>
 
-        <!-- 회원가입 칸 -->
         <div id="signUpForm" class="login-form">
             <input type="text" id="signUpId" placeholder="아이디">
             <input type="password" id="signUpPw" placeholder="비밀번호 (4자 이상)">
@@ -539,7 +534,6 @@
         </div>
     </div>
 
-    <!-- [11주차] 지난 추천 기록 : 대화 기억(chatMemory)에 저장된 질문과 추천을 꺼내 보여줌 -->
     <div id="history" class="history">
         <div class="history-title">🕘 지난 추천 기록</div>
         <div id="historySub" class="history-sub"></div>
@@ -582,7 +576,6 @@
             </div>
         </div>
 
-
         <div class="field">
             <label for="want">원하는 도움</label>
             <input type="text" id="want" class="want-input" placeholder="예) 자취방 월세가 부담돼요">
@@ -617,7 +610,6 @@
     const errorBox = document.getElementById("error");
     const resultBox = document.getElementById("result");
 
-    // 분류(type)별 아이콘
     const icons = {
         "주거": "🏠",
         "배움": "📚",
@@ -642,8 +634,6 @@
         "차단": "🚫"
     };
 
-    // ---------- 회원가입 / 로그인 ----------
-    // 로그인 여부는 서버 세션에 저장됨. 추천 요청 때 서버가 세션을 보고 회원 아이디(없으면 세션 ID)로 대화 기억
     const loginStatus = document.getElementById("loginStatus");
     const loginToggle = document.getElementById("loginToggle");
     const signUpToggle = document.getElementById("signUpToggle");
@@ -653,7 +643,6 @@
     const loginMsg = document.getElementById("loginMsg");
     const signUpMsg = document.getElementById("signUpMsg");
 
-    // 로그인 상태에 따라 윗줄과 버튼 바꾸기
     let loggedIn = false;
 
     function showLoginState(member) {
@@ -675,7 +664,6 @@
         }
     }
 
-    // 회원 정보로 아래 입력칸 채우기
     function fillForm(member) {
         ageInput.value = member.age;
         incomeInput.value = member.income;
@@ -683,14 +671,11 @@
         document.querySelector(`input[name='disabled'][value='${member.disabled}']`).checked = true;
     }
 
-    // 응답이 비어 있으면(로그인 안 됨) null
     async function readMember(response) {
         const text = await response.text();
         return text ? JSON.parse(text) : null;
     }
 
-    // ---------- [11주차] 지난 추천 기록 ----------
-    // 서버가 대화 기억에서 (원하는 것 → 추천 정책)을 꺼내 줌. 기록이 없으면 칸을 숨김
     async function loadHistory() {
         const historyBox = document.getElementById("history");
         try {
@@ -710,7 +695,6 @@
                     <span class="history-policy">${icons[h.type] || "📌"} ${escapeHtml(h.policyName)}</span>
                 </button>
             `).join("");
-            // 기록을 누르면 그때의 추천 결과를 아래 결과 칸에 다시 보여줌
             historyList.querySelectorAll(".history-item").forEach(btn => {
                 btn.addEventListener("click", () => {
                     historyList.querySelectorAll(".history-item").forEach(b => b.classList.remove("selected"));
@@ -724,7 +708,6 @@
         }
     }
 
-    // 새로고침해도 서버 세션에 로그인이 남아 있으면 표시
     fetch("/policy/me").then(readMember).then(showLoginState).catch(() => {});
 
     loginToggle.addEventListener("click", () => {
@@ -783,7 +766,6 @@
         try {
             const text = await post("/policy/sign-up", params).then(r => r.text());
             signUpMsg.textContent = text;
-            // 가입에 성공하면 로그인 칸으로 바꿔서 아이디를 채워 줌
             if (text.includes("완료")) {
                 document.getElementById("signUpPw").value = "";
                 document.getElementById("loginId").value = params.id;
@@ -798,14 +780,12 @@
 
     sendBtn.addEventListener("click", recommend);
 
-    // 예시 버튼을 누르면 원하는 도움 칸에 채워넣기
     document.querySelectorAll(".chips button").forEach(btn => {
         btn.addEventListener("click", () => {
             wantInput.value = btn.textContent;
         });
     });
 
-    // 정책 자료를 벡터 DB에 넣기 (/policy/add)
     document.getElementById("addBtn").addEventListener("click", async () => {
         const addBtn = document.getElementById("addBtn");
         const addMsg = document.getElementById("addMsg");
@@ -821,7 +801,6 @@
         }
     });
 
-    // 입력칸에서 엔터를 눌러도 전송
     [ageInput, incomeInput, wantInput].forEach(input => {
         input.addEventListener("keydown", e => {
             if (e.key === "Enter") recommend();
@@ -840,8 +819,6 @@
         }
         errorBox.textContent = "";
 
-        // 필터에 쓰려고 나이·성별·소득·장애 여부를 따로따로 보낸다
-        // 로그인 아이디는 보내지 않음 (서버가 세션에서 꺼냄)
         const disabled = document.querySelector("input[name='disabled']:checked").value;
         const info = `${age}살, ${gender}, 월 ${income}만원${disabled === "true" ? ", 장애 있음" : ""}, 원하는 것 : ${want}`;
         const params = { age: age, gender: gender, income: income, want: want, disabled: disabled };
@@ -853,14 +830,13 @@
         `;
 
         try {
-            // /search : 벡터 검색 결과(후보), /reco : 후보 중 AI가 고른 결과
             const [hits, text] = await Promise.all([
                 post("/policy/search", params).then(r => r.json()),
                 post("/policy/reco", params).then(r => r.text())
             ]);
 
             const policy = parsePolicy(text);
-            loadHistory();   // 방금 추천도 기록에 추가됐으니 다시 불러옴
+            loadHistory();
             showResult(info, policy, hits);
 
         } catch (err) {
@@ -884,7 +860,6 @@
         return response;
     }
 
-    // 모델이 ```json ... ``` 으로 감싸서 줄 때도 있어서 { } 부분만 꺼내서 파싱
     function parsePolicy(text) {
         const start = text.indexOf("{");
         const end = text.lastIndexOf("}");
@@ -931,7 +906,6 @@
         `;
     }
 
-    // 지난 기록 다시 보기 : 대화 기억에 저장된 그때의 입력·추천·후보를 그대로 보여줌 (새로 추천하지 않음)
     function showPastResult(h) {
         const icon = icons[h.type] || "📌";
         resultBox.classList.add("show");
